@@ -24,13 +24,28 @@ public sealed class RuleDetailView : MonoBehaviour
     {
         EnsureWired();
 
+        string title = entry.menuLabel;
+        if (HowToPlayPages.TryGet(entry.kind, out var page) && !string.IsNullOrEmpty(page.Title))
+            title = page.Title;
         if (titleText != null)
-            titleText.text = string.IsNullOrEmpty(entry.menuLabel) ? entry.kind.ToString() : entry.menuLabel;
+        {
+            titleText.enableAutoSizing = true;
+            titleText.fontSizeMin = 32f;
+            titleText.fontSizeMax = 60f;
+            titleText.text = string.IsNullOrEmpty(title) ? entry.kind.ToString() : title;
+        }
 
         RebuildContent(entry);
 
         if (scrollRect != null)
+        {
+            scrollRect.horizontal = false;
+            scrollRect.scrollSensitivity = 40f;
+            Canvas.ForceUpdateCanvases();
+            if (contentRoot != null)
+                LayoutRebuilder.ForceRebuildLayoutImmediate(contentRoot);
             scrollRect.verticalNormalizedPosition = 1f;
+        }
 
         EnsureModalBlocker();
         RaiseCanvasSortOrder();
@@ -55,8 +70,14 @@ public sealed class RuleDetailView : MonoBehaviour
         if (scrollRect == null)
             scrollRect = GetComponentInChildren<ScrollRect>(true);
 
+        if (scrollRect != null)
+            scrollRect.horizontal = false;
+
         if (contentRoot == null && scrollRect != null)
             contentRoot = scrollRect.content;
+
+        if (bodyFont == null && titleText != null)
+            bodyFont = titleText.font;
 
         HidePrototypeViewportContent();
         EnsureContentLayout();
@@ -137,6 +158,16 @@ public sealed class RuleDetailView : MonoBehaviour
     void RebuildContent(HowToPlayRuleEntry entry)
     {
         if (contentRoot == null) return;
+
+        // Authored prefab layout: keep Hierarchy content so Unity-side edits survive play mode.
+        if (contentRoot.childCount > 0)
+            return;
+
+        if (HowToPlayPages.TryGet(entry.kind, out var page))
+        {
+            HowToPlayPageBuilder.Build(contentRoot, page, bodyFont);
+            return;
+        }
 
         for (var i = contentRoot.childCount - 1; i >= 0; i--)
             Destroy(contentRoot.GetChild(i).gameObject);

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>Opens the how-to-play menu prefab from Main scene.</summary>
@@ -27,6 +27,8 @@ public sealed class HowToPlayLauncher : MonoBehaviour
 
     void OpenMenu()
     {
+        SoundEffectCatalogSO.Get()?.PlayHowToPlayUiConfirm();
+
         var prefab = Resources.Load<GameObject>(menuPrefabResourcePath);
         if (prefab == null)
         {

@@ -42,6 +42,28 @@ public sealed class PlayerDefenseInteractivityService
 
         List<CardData> attackSource = _host.GetIncomingAttackSnapshotForDefenseUi();
         if (attackSource != null && attackSource.Count == 1 && attackSource[0] != null
+            && attackSource[0].cardName == EconomicActionNames.Buy)
+        {
+            var fullReflection = new List<CardData>();
+            if (_host.PlayerHand != null)
+            {
+                for (int i = 0; i < _host.PlayerHand.Count; i++)
+                {
+                    var c = _host.PlayerHand[i];
+                    if (c != null
+                        && ReflectionRules.IsFullReflectionCard(c)
+                        && CardRules.IsUsableInDefensePhase(c))
+                        fullReflection.Add(c);
+                }
+            }
+
+            BattleUIManager.I.RefreshDefenseInteractivity(_host.PlayerHand, fullReflection);
+            BattleUIManager.I.RefreshUseButton();
+            RefreshPlayerHandStatusTextForDefenseSnapshot();
+            return;
+        }
+
+        if (attackSource != null && attackSource.Count == 1 && attackSource[0] != null
             && EconomicActionNames.IsEconomicAttack(attackSource[0].cardName))
         {
             BattleUIManager.I?.SetHandGrayedOut(_host.PlayerHand, grayedOut: true);

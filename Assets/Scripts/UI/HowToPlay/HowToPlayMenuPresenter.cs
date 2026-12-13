@@ -1,4 +1,6 @@
-﻿using UnityEngine;
+﻿using System.Threading.Tasks;
+using TMPro;
+using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
@@ -50,8 +52,11 @@ public sealed class HowToPlayMenuPresenter : MonoBehaviour
         if (backToMainButton != null)
         {
             backToMainButton.onClick.RemoveAllListeners();
-            backToMainButton.onClick.AddListener(CloseMenu);
+            backToMainButton.onClick.AddListener(OnBackToMainClicked);
         }
+
+        HowToPlayInputBlocker.Apply(gameObject);
+        HowToPlayMagicCircleSpin.Apply(gameObject);
     }
 
     void WireMenuButtons()
@@ -74,13 +79,26 @@ public sealed class HowToPlayMenuPresenter : MonoBehaviour
             }
 
             button.interactable = entry.isAvailable;
+            ApplyMenuLabel(child, entry.menuLabel);
             if (!entry.isAvailable)
                 continue;
 
             button.onClick.RemoveAllListeners();
             var captured = kind;
-            button.onClick.AddListener(() => OpenDetail(captured));
+            button.onClick.AddListener(() => OnListItemClicked(captured));
         }
+    }
+
+    void OnListItemClicked(HowToPlayRuleKind kind)
+    {
+        PlayUiConfirmSe();
+        OpenDetail(kind);
+    }
+
+    void OnBackToMainClicked()
+    {
+        PlayUiConfirmSe();
+        CloseMenu();
     }
 
     void OpenDetail(HowToPlayRuleKind kind)
@@ -107,10 +125,27 @@ public sealed class HowToPlayMenuPresenter : MonoBehaviour
         _detailInstance.name = $"{kind}Detail";
 
         var view = _detailInstance.GetComponent<RuleDetailView>();
+        bool authored = HasAuthoredScrollContent(_detailInstance);
+        if (view == null && !authored)
+            view = _detailInstance.AddComponent<RuleDetailView>();
         if (view != null)
             view.Show(entry);
+        HowToPlayDetailLayoutFixer.ApplyOn(_detailInstance);
+        HowToPlayInputBlocker.Apply(_detailInstance);
+        HowToPlayMagicCircleSpin.Apply(_detailInstance);
+        _ = ApplyDetailLayoutDeferredAsync(_detailInstance);
 
         WireDetailNavigation(_detailInstance);
+    }
+
+    async Task ApplyDetailLayoutDeferredAsync(GameObject root)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            await Task.Yield();
+            if (root == null || _detailInstance != root) return;
+            HowToPlayDetailLayoutFixer.ApplyOn(root);
+        }
     }
 
     GameObject ResolveDetailPrefab(HowToPlayRuleKind kind, HowToPlayRuleEntry entry)
@@ -155,7 +190,11 @@ public sealed class HowToPlayMenuPresenter : MonoBehaviour
                 continue;
 
             button.onClick.RemoveAllListeners();
-            button.onClick.AddListener(handler);
+            button.onClick.AddListener(() =>
+            {
+                PlayUiConfirmSe();
+                handler.Invoke();
+            });
             return;
         }
 
@@ -166,6 +205,8 @@ public sealed class HowToPlayMenuPresenter : MonoBehaviour
     {
         CloseDetail();
     }
+
+    static void PlayUiConfirmSe() => SoundEffectCatalogSO.Get()?.PlayHowToPlayUiConfirm();
 
     void CloseDetail()
     {
@@ -182,6 +223,26 @@ public sealed class HowToPlayMenuPresenter : MonoBehaviour
     {
         CloseDetail();
         Destroy(gameObject);
+    }
+
+    static bool HasAuthoredScrollContent(GameObject root)
+    {
+        if (root == null) return false;
+        var scroll = root.GetComponentInChildren<ScrollRect>(true);
+        return scroll != null && scroll.content != null && scroll.content.childCount > 0;
+    }
+
+    static void ApplyMenuLabel(Transform buttonRoot, string label)
+    {
+        if (buttonRoot == null || string.IsNullOrEmpty(label)) return;
+
+        var tmp = buttonRoot.GetComponentInChildren<TMP_Text>(true);
+        if (tmp == null) return;
+
+        tmp.enableAutoSizing = true;
+        tmp.fontSizeMin = 28f;
+        tmp.fontSizeMax = 60f;
+        tmp.text = label;
     }
 
     void HideMenuList()

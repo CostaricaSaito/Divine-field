@@ -30,6 +30,7 @@ public sealed class UltimateReadyStateTracker
     private bool _pendingPresentation;
     private bool _waitingForEnemyTurnBeforeShow;
     private bool _deferPlayerSummonGlow;
+    private bool _pendingEnemyUltimateReadyBanner;
 
     public bool ShouldDeferPlayerSummonGlow(PlayerStatus player)
     {
@@ -44,6 +45,32 @@ public sealed class UltimateReadyStateTracker
         _pendingPresentation = false;
         _waitingForEnemyTurnBeforeShow = false;
         _deferPlayerSummonGlow = false;
+        _pendingEnemyUltimateReadyBanner = false;
+    }
+
+    /// <summary>Enemy latched disadvantage with an ultimate; show banner on this StandBy's turn-start notifications.</summary>
+    public void NotifyEnemyUltimateReadyAtStandBy()
+    {
+        _pendingEnemyUltimateReadyBanner = true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        Debug.Log("[UltimateReady] Enemy ultimate ready; banner queued for turn-start notifications.");
+#endif
+    }
+
+    public bool TryConsumeEnemyUltimateReadyBanner(PlayerStatus enemy)
+    {
+        if (!_pendingEnemyUltimateReadyBanner) return false;
+        if (!UltimateReadyRules.IsAvailable(enemy))
+        {
+            _pendingEnemyUltimateReadyBanner = false;
+            return false;
+        }
+
+        _pendingEnemyUltimateReadyBanner = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        Debug.Log("[UltimateReady] Showing enemy Ultimate Ready banner with turn-start notifications.");
+#endif
+        return true;
     }
 
     /// <summary>Called when the player latched disadvantage at StandBy (after a successful roll).</summary>

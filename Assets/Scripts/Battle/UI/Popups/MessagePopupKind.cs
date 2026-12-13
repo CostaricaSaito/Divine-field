@@ -28,4 +28,5 @@ public enum MessagePopupKind
     DisasterInfection = 20,
     ThiefHoodStoleCard = 21,
     AntigravityHandRenew = 22,
+    BuyReflected = 23,
 }

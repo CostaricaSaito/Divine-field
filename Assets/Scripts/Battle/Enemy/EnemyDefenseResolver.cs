@@ -108,7 +108,7 @@ public sealed class EnemyDefenseResolver
             {
                 if (extra == null || extra.cardType == CardType.Magic) continue;
                 if (_host.IsOnlineMatch) continue;
-                _host.HandRefill?.RecordEnemyUse(extra);
+                _host.HandRefill?.CommitEnemyHandCardUse(extra, defHand);
                 _host.BattleProcessor.UseCard(extra, defHand);
             }
             await BlockingNullifyFlow.RunEnemyDefenderNullifiesAsync(
@@ -143,7 +143,7 @@ public sealed class EnemyDefenseResolver
                     if (defenseCardToUse == null) continue;
                     if (_host.IsOnlineMatch && defenseCardToUse.cardType == CardType.Magic)
                         continue;
-                    _host.HandRefill?.RecordEnemyUse(defenseCardToUse);
+                    _host.HandRefill?.CommitEnemyHandCardUse(defenseCardToUse, defHand);
                     _host.BattleProcessor.UseCard(defenseCardToUse, defHand);
                 }
             }

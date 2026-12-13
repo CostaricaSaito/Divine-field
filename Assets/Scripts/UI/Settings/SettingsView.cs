@@ -1,4 +1,5 @@
-﻿using TMPro;
+﻿using System;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,6 +17,9 @@ public sealed class SettingsView : MonoBehaviour
     [SerializeField] private Button backButton;
 
     bool _suppressEvents;
+    Action _willClose;
+
+    public void BindWillClose(Action handler) => _willClose = handler;
 
     void Awake()
     {
@@ -111,6 +115,9 @@ public sealed class SettingsView : MonoBehaviour
 
     public void Close()
     {
+        var notify = _willClose;
+        _willClose = null;
+        notify?.Invoke();
         Destroy(gameObject);
     }
 }

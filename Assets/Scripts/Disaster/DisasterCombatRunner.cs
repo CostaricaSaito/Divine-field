@@ -203,8 +203,9 @@ public static class DisasterCombatRunner
 
         foreach (var d in defs)
         {
-            if (d != null)
-                processor.UseCard(d, bm.playerHand);
+            if (d == null) continue;
+            bm.HandRefill?.CommitPlayerHandCardUse(d, bm.playerHand);
+            processor.UseCard(d, bm.playerHand);
         }
 
         if (await bm.TryHandleDeathIfAnyAsync(cancellationToken))
@@ -322,8 +323,9 @@ public static class DisasterCombatRunner
 
         foreach (var d in defs)
         {
-            if (d != null)
-                processor.UseCard(d, bm.playerHand);
+            if (d == null) continue;
+            bm.HandRefill?.CommitPlayerHandCardUse(d, bm.playerHand);
+            processor.UseCard(d, bm.playerHand);
         }
 
         if (await bm.TryHandleDeathIfAnyAsync(cancellationToken))

@@ -134,7 +134,8 @@ public static class UltimateReloadFlow
         {
             try
             {
-                work = handRefill.BeginHandReloadReplaceAllFaceDown(toReplace, bm.playerHand);
+                work = handRefill.BeginHandReloadReplaceAllFaceDown(
+                    toReplace, bm.playerHand, PlayerType.Player, massSwapPremiumBackPreview: true);
             }
             catch (Exception e)
             {

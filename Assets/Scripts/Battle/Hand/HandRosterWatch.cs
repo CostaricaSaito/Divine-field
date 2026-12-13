@@ -382,7 +382,7 @@ public sealed class HandRosterWatch
             if (card == null) continue;
 
             bool used = playerHand
-                ? IsPlayerSlotUsed(refill, card)
+                ? IsPlayerSlotUsed(refill, card, i)
                 : refill != null && refill.IsEnemyCardUsedThisTurn(card);
             // Opponent hand has no card view. Keep face derived from used so a mirror
             // snapshot does not fight the owner's reveal animation.
@@ -398,8 +398,10 @@ public sealed class HandRosterWatch
         }
     }
 
-    static bool IsPlayerSlotUsed(HandRefillService refill, CardData card)
+    static bool IsPlayerSlotUsed(HandRefillService refill, CardData card, int handIndex)
     {
+        if (refill != null && refill.IsPlayerSlotIndexPendingReveal(handIndex))
+            return true;
         if (refill != null && refill.IsPlayerCardUsedThisTurn(card))
             return true;
         return card.cardUI != null && card.cardUI.GetCardData() == null;

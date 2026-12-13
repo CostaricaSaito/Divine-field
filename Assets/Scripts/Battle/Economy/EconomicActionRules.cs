@@ -25,4 +25,24 @@ public static class EconomicActionRules
         int remaining = BuySellUnlockBattleTurnDisplay - counters.CurrentBattleTurnDisplay;
         return remaining > 0 ? remaining : 0;
     }
+
+    /// <summary>表示ターン <see cref="BuySellUnlockBattleTurnDisplay"/> の手番開始（初回解放タイミング）。</summary>
+    public static bool IsBuySellUnlockTurn(SummonTurnCounterState counters)
+    {
+        if (counters == null) return false;
+        return counters.CurrentBattleTurnDisplay == BuySellUnlockBattleTurnDisplay;
+    }
+
+    /// <summary>Uses API cooldown when ready, and treats the turn-lock drop at <see cref="BuySellUnlockBattleTurnDisplay"/> like cooldown ready.</summary>
+    public static void ApplyBuySellUnlockTurnReady(
+        SummonTurnCounterState counters,
+        int buyCooldown,
+        int sellCooldown,
+        ref bool buyReady,
+        ref bool sellReady)
+    {
+        if (!IsBuySellUnlockTurn(counters)) return;
+        if (buyCooldown <= 0) buyReady = true;
+        if (sellCooldown <= 0) sellReady = true;
+    }
 }

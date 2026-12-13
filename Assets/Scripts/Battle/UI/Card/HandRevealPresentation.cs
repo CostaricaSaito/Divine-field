@@ -61,9 +61,10 @@ public static class HandRevealPresentation
         if (ShouldPlaySuperRareVideo(card, batch))
         {
             batch.SuperRareVideoPlayed = true;
-            ui.Reveal();
             await PlaySuperRareRevealVideoAsync(ct);
+            if (ct.IsCancellationRequested) return;
             CardDealAudio.Play(card, true);
+            ui.Reveal();
         }
         else
         {

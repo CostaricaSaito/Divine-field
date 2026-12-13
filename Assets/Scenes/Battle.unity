@@ -223,6 +223,11 @@ MonoBehaviour:
   enemyAilmentIconRow: {fileID: 1052146917}
   ailmentIconPrefab: {fileID: 7123594745494731845, guid: aafd2401e0d9713488c3a55961a9814a, type: 3}
   ailmentIconSize: {x: 50, y: 50}
+  headerSearchRoot: {fileID: 0}
+  headerPlayerNameText: {fileID: 0}
+  headerOpponentNameText: {fileID: 0}
+  headerPlayerRankIcon: {fileID: 0}
+  headerOpponentRankIcon: {fileID: 0}
 --- !u!1 &29420020
 GameObject:
   m_ObjectHideFlags: 0
@@ -6290,7 +6295,7 @@ GameObject:
   - component: {fileID: 265337885}
   - component: {fileID: 265337884}
   m_Layer: 5
-  m_Name: Text (TMP)
+  m_Name: PlayerNameText
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6312,7 +6317,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 30, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 430, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &265337884
@@ -6344,8 +6349,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4293497541
-  m_fontColor: {r: 0.77301013, g: 0.5740922, b: 0.9150943, a: 1}
+    rgba: 4294967295
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -9039,9 +9044,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e78af9fca537f54419ec11e466176c8b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  moneyIconPrefab: {fileID: 4829687724938238756, guid: d9286491ff450874fbd663e843b86150, type: 3}
-  animationDuration: 1
-  moneyIconSize: 200
 --- !u!4 &830370673
 Transform:
   m_ObjectHideFlags: 0
@@ -11714,7 +11716,7 @@ GameObject:
   - component: {fileID: 1202156332}
   - component: {fileID: 1202156331}
   m_Layer: 5
-  m_Name: Image
+  m_Name: PlayerRankIcon
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -11923,7 +11925,7 @@ GameObject:
   - component: {fileID: 1231462500}
   - component: {fileID: 1231462499}
   m_Layer: 5
-  m_Name: Text (TMP)
+  m_Name: OpponentNameText
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -13558,7 +13560,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: 7ba0f6b070e65364b87cbb7abaf2456a, type: 3}
-  m_Type: 0
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -13566,7 +13568,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 3
 --- !u!222 &1766972061
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -14157,7 +14159,6 @@ MonoBehaviour:
   ordinSlashReflectSettings: {fileID: 11400000, guid: e5b6c7d8e9f0499094a5b6c7d8e9f005, type: 2}
   summonSkillButton: {fileID: 1904038048}
   enemySummonSkillButton: {fileID: 30631432}
-  cardPurchaseAnimation: {fileID: 830370672}
   cardSellAnimation: {fileID: 1376425099}
   gameResultPrefab: {fileID: 45535123951503131, guid: 3fcb4c72a397aeb4dab0988f528c4b52, type: 3}
   npcResultPrefab: {fileID: 0}
@@ -14958,7 +14959,7 @@ MonoBehaviour:
     m_Top: 0
     m_Bottom: 0
   m_ChildAlignment: 0
-  m_Spacing: 5
+  m_Spacing: 8
   m_ChildForceExpandWidth: 0
   m_ChildForceExpandHeight: 0
   m_ChildControlWidth: 0
@@ -15025,7 +15026,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: 7ba0f6b070e65364b87cbb7abaf2456a, type: 3}
-  m_Type: 0
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -15033,7 +15034,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 3
 --- !u!222 &1966137404
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -15102,7 +15103,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: 7ba0f6b070e65364b87cbb7abaf2456a, type: 3}
-  m_Type: 0
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -15110,7 +15111,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 3
 --- !u!222 &2036596107
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -15968,6 +15969,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   settingsPrefabResourcePath: Prefab/Settings
   settingsParent: {fileID: 0}
+  playMainSettingsButtonSe: 0
+  keepCinemascopeAboveOpenPanel: 1
 --- !u!114 &8827364519283746503
 MonoBehaviour:
   m_ObjectHideFlags: 0

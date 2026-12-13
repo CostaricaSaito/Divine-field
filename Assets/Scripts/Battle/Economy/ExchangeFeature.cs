@@ -13,8 +13,6 @@ using UnityEngine;
 /// </summary>
 public class ExchangeFeature : MonoBehaviour
 {
-    private const string ExchangeConfirmPopupResourcePath = "Prefab/ExchangeConfirmPopUP";
-
     // ===== 参照 =====
     private BattleManager battleManager;
     private PlayerStatus playerStatus;
@@ -110,24 +108,25 @@ public class ExchangeFeature : MonoBehaviour
                 return;
             }
 
+            // Online: send as soon as confirmed so the peer can start the same presentation.
+            if (battleManager.IsOnlineMatch)
+                NetworkBattleBridge.SendEconomicExchange(beforeHP, beforeMP, beforeGP, afterHP, afterMP, afterGP);
+
             if (beforeHP == afterHP && beforeMP == afterMP && beforeGP == afterGP)
             {
                 Debug.Log("[ExchangeFeature] 両替：変化なし、ターン終了へ");
-                if (battleManager.IsOnlineMatch)
-                    NetworkBattleBridge.SendEconomicExchange(afterHP, afterMP, afterGP);
                 FinishExchangeAction();
                 return;
             }
 
-            await PlayExchangeConfirmPresentationAsync(
+            await ExchangeConfirmPresentation.PlayAsync(
+                Side.Player,
                 beforeHP, beforeMP, beforeGP,
                 afterHP, afterMP, afterGP,
+                playerStatus,
                 CancellationToken.None);
 
             Debug.Log($"[ExchangeFeature] 両替確定: HP {beforeHP}→{playerStatus.currentHP}, MP {beforeMP}→{playerStatus.currentMP}, GP {beforeGP}→{playerStatus.currentGP}");
-
-            if (battleManager.IsOnlineMatch)
-                NetworkBattleBridge.SendEconomicExchange(afterHP, afterMP, afterGP);
 
             BattleUIManager.I?.UpdateStatus(playerStatus, BattleManager.I?.GetEnemyStatus());
 
@@ -189,88 +188,6 @@ public class ExchangeFeature : MonoBehaviour
         currentPopupUI.ForceCancel();
     }
 
-    // ===== 演出 =====
-
-    private async Task PlayExchangeConfirmPresentationAsync(
-        int beforeHp, int beforeMp, int beforeGp,
-        int afterHp, int afterMp, int afterGp,
-        CancellationToken cancellationToken)
-    {
-        GameObject prefab = ResolveExchangeConfirmPopupPrefab();
-        if (prefab == null)
-        {
-            Debug.LogWarning("[ExchangeFeature] ExchangeConfirmPopUP prefab is missing");
-            return;
-        }
-
-        Transform parent = ResolveConfirmPopupParent();
-        if (parent == null)
-        {
-            Debug.LogWarning("[ExchangeFeature] CardDisplayPanel parent is missing for confirm popup");
-            return;
-        }
-
-        var go = Instantiate(prefab, parent, false);
-        ApplyPanelCenterLayout(go.transform as RectTransform);
-
-        var confirmUI = go.GetComponent<ExchangeConfirmPopupUI>();
-        if (confirmUI == null)
-        {
-            Debug.LogWarning("[ExchangeFeature] ExchangeConfirmPopupUI is missing on confirm prefab");
-            Destroy(go);
-            return;
-        }
-
-        try
-        {
-            await confirmUI.PlayConfirmSequenceAsync(
-                beforeHp, beforeMp, beforeGp,
-                afterHp, afterMp, afterGp,
-                cancellationToken);
-
-            playerStatus.currentHP = Mathf.Max(afterHp, 0);
-            playerStatus.currentMP = Mathf.Clamp(afterMp, 0, playerStatus.maxMP);
-            playerStatus.currentGP = Mathf.Clamp(afterGp, 0, playerStatus.maxGP);
-        }
-        finally
-        {
-            if (go != null)
-                Destroy(go);
-        }
-    }
-
-    private GameObject ResolveExchangeConfirmPopupPrefab()
-    {
-        if (exchangeConfirmPopupPrefab != null)
-            return exchangeConfirmPopupPrefab;
-        return Resources.Load<GameObject>(ExchangeConfirmPopupResourcePath);
-    }
-
-    private Transform ResolveConfirmPopupParent()
-    {
-        if (BattleUIManager.I != null)
-        {
-            var panel = BattleUIManager.I.GetPlayerCardDisplayPanel();
-            if (panel != null) return panel;
-        }
-
-        if (popupCanvas != null)
-            return popupCanvas.transform;
-
-        return transform;
-    }
-
-    private static void ApplyPanelCenterLayout(RectTransform rt)
-    {
-        if (rt == null) return;
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = Vector2.zero;
-        rt.localScale = Vector3.one;
-        rt.SetAsLastSibling();
-    }
-
     // ===== 操作ロック =====
 
     private void LockPlayerOperationsForExchange()
@@ -311,14 +228,4 @@ public class ExchangeFeature : MonoBehaviour
     public bool IsExchangeProcessActive() => isExchangeProcessActive;
 
     public bool IsExchangePopupOpen() => isExchangeProcessActive && currentPopupUI != null;
-
-    /// <summary>オンライン：相手の両替結果を enemyStatus（相手ミラー）へ適用。</summary>
-    public void MirrorRemoteExchange(PlayerStatus remoteAttackerStatus, int afterHp, int afterMp, int afterGp)
-    {
-        if (remoteAttackerStatus == null) return;
-        remoteAttackerStatus.currentHP = Mathf.Max(afterHp, 0);
-        remoteAttackerStatus.currentMP = Mathf.Clamp(afterMp, 0, remoteAttackerStatus.maxMP);
-        remoteAttackerStatus.currentGP = Mathf.Clamp(afterGp, 0, remoteAttackerStatus.maxGP);
-        BattleUIManager.I?.UpdateStatus(BattleManager.I?.GetPlayerStatus(), remoteAttackerStatus);
-    }
 }

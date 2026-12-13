@@ -19,6 +19,10 @@ public static class OrdinSlashReflectRules
         if (defender.HasCurseBindEffect())
             return false;
 
+        if (incomingAttack[0] != null
+            && EconomicActionNames.IsEconomicAttack(incomingAttack[0].cardName))
+            return false;
+
         if (defender.summonData == null || !defender.summonData.IsOrdinSlashReflect())
             return false;
 

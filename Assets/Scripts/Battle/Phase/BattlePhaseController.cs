@@ -33,6 +33,29 @@ public sealed class BattlePhaseController
         _phaseCts = null;
     }
 
+    /// <summary>
+    /// 購入の完全反射後: CurrentAttackCard は「買う」のまま購入者だけ反転。DefensePhase 継続時も防御選択を再実行する。
+    /// </summary>
+    public void ReenterDefensePhaseForBuyReflect()
+    {
+        if (_host.GameEnd != null && _host.GameEnd.IsGameEndTriggered)
+            return;
+
+        if (_host.CurrentState == GameState.DefensePhase)
+        {
+            _phaseCts?.Cancel();
+            _phaseCts?.Dispose();
+            _phaseCts = new CancellationTokenSource();
+            _host.IsProcessingUseButton = false;
+            _ = RunDefenseSelectAsync();
+            HandReloadController.I?.RefreshReloadEntryButton();
+            BattleUIManager.I?.UpdateEconomicActionButtons();
+            return;
+        }
+
+        SetGameState(GameState.DefensePhase);
+    }
+
     public void SetGameState(GameState newState)
     {
         if (_host.CurrentState == newState)
@@ -186,6 +209,9 @@ public sealed class BattlePhaseController
         if (_host.CurrentTurnOwner == PlayerType.Player)
             SoundEffectPlayer.I.Play("Assets/SE/決定ボタンを押す13.mp3");
 
+        if (_host.CurrentTurnOwner == PlayerType.Enemy)
+            _host.Manager.TryRollDisadvantageAtStandBy(PlayerType.Enemy);
+
         if (_host.CurrentTurnOwner == PlayerType.Player)
         {
             _host.PlayerStatus.OnTurnStart();
@@ -204,6 +230,7 @@ public sealed class BattlePhaseController
                 ? _host.Manager.EnemyCpuEconomy.OnEnemyTurnStart()
                 : default;
             BattleNotificationPresenter.ShowEconomyReady(Side.Enemy, economyReady);
+            _host.Manager.ShowEnemyUltimateReadyBannerIfPending();
         }
 
         BattleUIManager.I?.HideAllCardDetails();
@@ -217,7 +244,8 @@ public sealed class BattlePhaseController
         BattleUIManager.I?.SetIntroModeUI(_host.PlayerHand);
         _host.ShouldGrayOutCards = true;
 
-        _host.Manager.TryRollDisadvantageAtStandBy(_host.CurrentTurnOwner);
+        if (_host.CurrentTurnOwner == PlayerType.Player)
+            _host.Manager.TryRollDisadvantageAtStandBy(PlayerType.Player);
 
         bool ownerIsCasting = _host.CurrentTurnOwner == PlayerType.Player
             ? _host.PlayerStatus != null && _host.PlayerStatus.IsCastingArchMagic
@@ -345,6 +373,24 @@ public sealed class BattlePhaseController
             if (_host.CurrentAttackCard.cardName == EconomicActionNames.Buy)
             {
                 Debug.Log("[BattlePhaseController] 経済アクション（購入）の防御フェーズ処理");
+                if (BuyRules.IsFullReflectionBuyDefense(_host.EnemyAI, _host.SelectedDefenseCard))
+                {
+                    if (_host.Defender == PlayerType.Enemy)
+                    {
+                        var defenseCards = _host.EnemyDefense?.GetDefenseCardsForCombat();
+                        if (defenseCards != null && defenseCards.Count > 0)
+                            await BattleUIManager.I?.ShowEnemyDefenseCardsPresentationSequenceAsync(defenseCards);
+                        await BuyFullReflectionFlow.RunEnemyDefenseReflectAsync(_host.Manager, GetPhaseToken());
+                    }
+                    else
+                    {
+                        await BuyFullReflectionFlow.RunPlayerDefenseReflectAsync(_host.Manager, GetPhaseToken());
+                    }
+
+                    _host.SelectedDefenseCard = null;
+                    return;
+                }
+
                 await _host.BuyFeature.ProcessEconomicActionAsync();
                 _host.CurrentAttackCard = null;
                 _host.SelectedDefenseCard = null;
@@ -388,6 +434,7 @@ public sealed class BattlePhaseController
         {
             if (_host.CurrentState != GameState.CombatResolvePhase) return;
 
+            _host.BuyFeature?.AbortUnresolvedBuyPresentation();
             _host.ClearMagicalSwordEnemyAttackState();
             await _host.OnlineSync.RunResolveStateSyncAsync(phaseToken);
 

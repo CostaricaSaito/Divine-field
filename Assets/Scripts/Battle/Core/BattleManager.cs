@@ -121,7 +121,6 @@ public partial class BattleManager : MonoBehaviour, IBattleContext, IBattlePhase
     public SummonSkillButton summonSkillButton;
     [Tooltip("PvP：相手側召喚アイコン用。未設定なら片側のみ。")]
     [SerializeField] private SummonSkillButton enemySummonSkillButton;
-    public CardPurchaseAnimation cardPurchaseAnimation;
     [SerializeField] private CardSellAnimation cardSellAnimation;
 
     [Header("リザルト")]
@@ -389,6 +388,8 @@ public partial class BattleManager : MonoBehaviour, IBattleContext, IBattlePhase
 
     public PlayerStatus GetPlayerStatus() => playerStatus;
     public PlayerStatus GetEnemyStatus() => enemyStatus;
+
+    public void SetCurrentTurnOwner(PlayerType owner) => CurrentTurnOwner = owner;
 
     // ===== Ad-hoc defense (reflection / parry / intervention / disaster / post-death) =====
 
@@ -667,7 +668,6 @@ public partial class BattleManager : MonoBehaviour, IBattleContext, IBattlePhase
     CardSequenceManager IBattleBootstrapHost.CardSequenceManager => cardSequenceManager;
     CardStatsDisplay IBattleBootstrapHost.CardStatsDisplay => cardStatsDisplay;
     MagicPoolManager IBattleBootstrapHost.MagicPoolManager => magicPoolManager;
-    CardPurchaseAnimation IBattleBootstrapHost.CardPurchaseAnimation => cardPurchaseAnimation;
     CardSellAnimation IBattleBootstrapHost.CardSellAnimation => cardSellAnimation;
     ExchangeFeature IBattleBootstrapHost.ExchangeFeature => exchangeFeature;
     SummonSkillButton IBattleBootstrapHost.SummonSkillButton => summonSkillButton;
@@ -702,6 +702,8 @@ public partial class BattleManager : MonoBehaviour, IBattleContext, IBattlePhase
 
     //================ 状態遷移 ================
     public void SetGameState(GameState newState) => _phaseController.SetGameState(newState);
+
+    public void ReenterDefensePhaseForBuyReflect() => _phaseController.ReenterDefensePhaseForBuyReflect();
 
     private async Task BattleStartSequenceAsync()
         => await _battleOpening.RunBattleStartSequenceAsync();
@@ -944,6 +946,21 @@ public partial class BattleManager : MonoBehaviour, IBattleContext, IBattlePhase
         return buyFeature != null && buyFeature.IsBuyProcessActive();
     }
 
+    public bool IsPlayerOwnedBuyInProgress()
+    {
+        return buyFeature != null && buyFeature.IsPlayerOwnedBuyActive();
+    }
+
+    public bool IsOpponentBuyInProgress()
+    {
+        return buyFeature != null && buyFeature.IsOpponentBuyActive();
+    }
+
+    /// <summary>
+    /// CardDisplay 上の BuyPopup が出ており、経済 UI からキャンセルできない購入待ち（相手購入／反射後の自購入を含む）。
+    /// </summary>
+    public bool IsBuyLockingBattleUi() => buyFeature != null && buyFeature.IsLockingBattleUi();
+
     public bool IsEconomicActionInProgress()
     {
         return IsSellProcessActive() || IsBuyProcessActive() || IsExchangeProcessActive();
@@ -965,6 +982,12 @@ public partial class BattleManager : MonoBehaviour, IBattleContext, IBattlePhase
     /// </summary>
     public void CancelCurrentEconomicAction()
     {
+        if (IsBuyLockingBattleUi())
+        {
+            BattleUIManager.I?.CancelBuyPopup();
+            return;
+        }
+
         if (IsSellProcessActive())
         {
             Debug.Log("[BattleManager] 売るアクションをキャンセル");
@@ -972,7 +995,7 @@ public partial class BattleManager : MonoBehaviour, IBattleContext, IBattlePhase
         }
         // 買う確認ポップアップが表示中なら先に閉じる
         BattleUIManager.I?.CancelBuyPopup();
-        if (IsBuyProcessActive())
+        if (IsPlayerOwnedBuyInProgress())
         {
             Debug.Log("[BattleManager] 買うアクションをキャンセル");
             buyFeature.CancelBuy();

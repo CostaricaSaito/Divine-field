@@ -38,6 +38,9 @@ public class EconomicAction : MonoBehaviour
         bool sellReady = TickCooldown(ref sellCooldown);
         bool exchangeReady = TickCooldown(ref exchangeCooldown);
 
+        EconomicActionRules.ApplyBuySellUnlockTurnReady(
+            ResolveTurnCounters(), buyCooldown, sellCooldown, ref buyReady, ref sellReady);
+
         Debug.Log($"[EconomicAction] クールダウン更新 - 買う: {buyCooldown}, 売る: {sellCooldown}, 両替: {exchangeCooldown}");
         return new BattleEconomyCooldownReady
         {
@@ -141,4 +144,14 @@ public class EconomicAction : MonoBehaviour
     {
         return exchangeCooldown;
     }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    /// <summary>デバッグ用：使用後クールダウン（買う／売る）を 0 にする（ターン解放は BattleDebugTools 側で合わせて処理）。</summary>
+    public void DebugResetBuySellCooldowns()
+    {
+        buyCooldown = 0;
+        sellCooldown = 0;
+        Debug.Log("[EconomicAction] Debug: buy/sell cooldowns reset to 0.");
+    }
+#endif
 }

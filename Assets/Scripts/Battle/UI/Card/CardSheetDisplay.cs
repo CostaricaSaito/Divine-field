@@ -1,4 +1,4 @@
-﻿using System.Threading;
+using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using TMPro;
@@ -18,8 +18,11 @@ public class CardSheetDisplay : MonoBehaviour
     public Image goldIcon;
     public TMP_Text goldValueText;
 
-    [Header("魔法カード：Gold の代わりに消費MP（Prefab 上の CardSheet_MPcost / CardSheet_MPcostText を割り当て）")]
+    [Header("魔法カード：Gold の代わりに MP 枠（CardSheet_MPcost / Consumption=消費 / MPcostText=MPxx）")]
     public GameObject cardSheetMPcost;
+    [Tooltip("CardSheet_MPcostText(Consumption)。表示は「消費」固定。")]
+    public TMP_Text cardSheetMPcostConsumptionText;
+    [Tooltip("CardSheet_MPcostText。MP と数値のみ。")]
     public TMP_Text cardSheetMPcostText;
     [SerializeField] private Color mpCostBoxDefaultColor = new Color(0.55f, 0.88f, 0.62f, 1f);
     [SerializeField] private Color mpCostTextDefaultColor = Color.black;
@@ -27,9 +30,23 @@ public class CardSheetDisplay : MonoBehaviour
     [SerializeField] private Color mpCostEyeStrainTextColor = Color.black;
     [SerializeField] private Color mpCostClusterBoxColor = new Color(0.88f, 0.22f, 0.22f, 1f);
     [SerializeField] private Color mpCostClusterTextColor = Color.white;
+    [SerializeField] private float mpCostLabelFontSize = 30f;
+    [SerializeField] private float mpCostValueFontSize = 40f;
+    [SerializeField] private float goldValueSymbolFontSize = 30f;
+    [SerializeField] private float goldValueNumberFontSize = 40f;
+
+    private const string MpCostConsumptionLabel = "\u6D88\u8CBB";
 
     [Header("MagicPool remaining uses overlay (Magic Fountain presentation)")]
     [SerializeField] private TMP_Text cardSheetPoolUsesText;
+
+    [Header("ATK/DEF row (prefab position = with attribute icon)")]
+    [Tooltip("No element: shift ATK/DEF text left by this amount so it aligns with name/desc.")]
+    [SerializeField] private float atkDefShiftLeftWhenNoElement = 32f;
+
+    [Header("Card desc row")]
+    [Tooltip("When ATK/DEF line is empty, move CardSheet_CardDesc up (prefab default Y is kept for normal cards).")]
+    [SerializeField] private float cardDescAnchoredYWhenNoAtkDef = -41.5f;
 
     private CardData currentCardData;
     private PlayerStatus _ownerForDisplay;
@@ -39,12 +56,20 @@ public class CardSheetDisplay : MonoBehaviour
     private Image _orbTintOverlay;
 
     private Sprite _defaultCardSheetBackgroundSprite;
+    private RectTransform _descRect;
+    private float _cardDescAnchoredYDefault;
+    private bool _cardDescLayoutCached;
+    private RectTransform _atkDefRect;
+    private float _atkDefAnchoredXDefault;
+    private bool _atkDefLayoutCached;
 
     private void Awake()
     {
         ResolveCardSheetBackgroundReference();
         if (cardSheetBackground != null)
             _defaultCardSheetBackgroundSprite = cardSheetBackground.sprite;
+        CacheCardDescLayoutFromPrefab();
+        CacheAtkDefLayoutFromPrefab();
     }
     
     /// <param name="ownerForMpDisplay">魔法の消費MP表示・眼精疲労／群発頭痛の見た目に使う。null ならカード素の mpCost。</param>
@@ -184,10 +209,16 @@ public class CardSheetDisplay : MonoBehaviour
 
     private void RefreshHitRateLineOnAtkDefText()
     {
-        if (currentCardData == null || atkDefText == null) return;
+        if (currentCardData == null || atkDefText == null)
+        {
+            ApplyCardDescVerticalLayout();
+            return;
+        }
+
         if (HammadnessRules.IsHammadnessCard(currentCardData) && _displayAttack <= 0)
         {
             atkDefText.text = HammadnessRules.AtkQuestionMarkLabel;
+            ApplyCardDescVerticalLayout();
             return;
         }
 
@@ -207,6 +238,51 @@ public class CardSheetDisplay : MonoBehaviour
             atkLineLikeAttack,
             hitRate,
             showHitRate);
+        ApplyCardDescVerticalLayout();
+    }
+
+    private void CacheCardDescLayoutFromPrefab()
+    {
+        if (_cardDescLayoutCached || descText == null) return;
+        _descRect = descText.rectTransform;
+        _cardDescAnchoredYDefault = _descRect.anchoredPosition.y;
+        _cardDescLayoutCached = true;
+    }
+
+    private void CacheAtkDefLayoutFromPrefab()
+    {
+        if (_atkDefLayoutCached || atkDefText == null) return;
+        _atkDefRect = atkDefText.rectTransform;
+        _atkDefAnchoredXDefault = _atkDefRect.anchoredPosition.x;
+        _atkDefLayoutCached = true;
+    }
+
+    private void ApplyAtkDefHorizontalLayout(bool attributeIconVisible)
+    {
+        CacheAtkDefLayoutFromPrefab();
+        if (_atkDefRect == null) return;
+
+        var pos = _atkDefRect.anchoredPosition;
+        pos.x = attributeIconVisible
+            ? _atkDefAnchoredXDefault
+            : _atkDefAnchoredXDefault - atkDefShiftLeftWhenNoElement;
+        _atkDefRect.anchoredPosition = pos;
+    }
+
+    private static bool IsAtkDefLineEmpty(string atkDefLine) => string.IsNullOrEmpty(atkDefLine);
+
+    private void ApplyCardDescVerticalLayout()
+    {
+        CacheCardDescLayoutFromPrefab();
+        if (_descRect == null) return;
+
+        bool noAtkDefRow = atkDefText == null || IsAtkDefLineEmpty(atkDefText.text);
+        if (atkDefText != null)
+            atkDefText.gameObject.SetActive(!noAtkDefRow);
+
+        var pos = _descRect.anchoredPosition;
+        pos.y = noAtkDefRow ? cardDescAnchoredYWhenNoAtkDef : _cardDescAnchoredYDefault;
+        _descRect.anchoredPosition = pos;
     }
 
     /// <summary>攻撃選択の変化後、防御兼攻撃カードの ATK/DEF 行を再適用する。</summary>
@@ -271,43 +347,95 @@ public class CardSheetDisplay : MonoBehaviour
         return string.IsNullOrEmpty(line) ? hitLabel : $"{line} / {hitLabel}";
     }
 
+    private void ResolveMpCostConsumptionTextReference()
+    {
+        if (cardSheetMPcostConsumptionText != null || cardSheetMPcost == null) return;
+        var t = cardSheetMPcost.transform.Find("CardSheet_MPcostText(Consumption)");
+        if (t != null)
+            cardSheetMPcostConsumptionText = t.GetComponent<TMP_Text>();
+    }
+
+    private static string FormatMagicMpCostValueRichText(int mpCost, float labelSize, float valueSize)
+    {
+        return $"<size={labelSize:0.#}>MP</size><size={valueSize:0.#}>{mpCost}</size>";
+    }
+
+    private static string FormatGoldValueRichText(int cardValue, float symbolSize, float numberSize)
+    {
+        return $"<size={symbolSize:0.#}>\u00A5</size><size={numberSize:0.#}>{cardValue}</size>";
+    }
+
+    private void ApplyMpCostLabelColors(Color color)
+    {
+        if (cardSheetMPcostText != null)
+            cardSheetMPcostText.color = color;
+        if (cardSheetMPcostConsumptionText != null)
+            cardSheetMPcostConsumptionText.color = color;
+    }
+
+    private void ClearMpCostLabels()
+    {
+        if (cardSheetMPcostText != null)
+            cardSheetMPcostText.text = string.Empty;
+        if (cardSheetMPcostConsumptionText != null)
+        {
+            cardSheetMPcostConsumptionText.text = string.Empty;
+            cardSheetMPcostConsumptionText.gameObject.SetActive(false);
+        }
+    }
+
     /// <summary>
-    /// 魔法以外：右下に GoldIcon + 価値（cardValue）。魔法：Gold を隠し消費MP（眼精疲労で2倍・群発で使用不可表示）。
+    /// 魔法以外：右下に GoldIcon + 価値（cardValue）。魔法：Gold を隠し MP 表示（眼精疲労で2倍・群発で使用不可表示）。
     /// </summary>
     private void SetupGoldOrMpCostDisplay(CardData cardData, PlayerStatus owner)
     {
         bool isMagic = cardData != null && cardData.cardType == CardType.Magic;
 
+        ResolveMpCostConsumptionTextReference();
+
         if (cardSheetMPcost != null)
             cardSheetMPcost.SetActive(isMagic);
         var mpBg = cardSheetMPcost != null ? cardSheetMPcost.GetComponent<Image>() : null;
 
-        if (cardSheetMPcostText != null)
+        if (!isMagic)
         {
-            if (isMagic)
+            ClearMpCostLabels();
+        }
+        else if (cardSheetMPcostText != null)
+        {
+            if (owner != null && owner.IsMagicUseForbidden())
             {
-                if (owner != null && owner.IsMagicUseForbidden())
+                if (cardSheetMPcostConsumptionText != null)
+                    cardSheetMPcostConsumptionText.gameObject.SetActive(false);
+                cardSheetMPcostText.text = "使用不可";
+                if (mpBg != null) mpBg.color = mpCostClusterBoxColor;
+                ApplyMpCostLabelColors(mpCostClusterTextColor);
+            }
+            else
+            {
+                if (cardSheetMPcostConsumptionText != null)
                 {
-                    cardSheetMPcostText.text = "使用不可";
-                    if (mpBg != null) mpBg.color = mpCostClusterBoxColor;
-                    cardSheetMPcostText.color = mpCostClusterTextColor;
+                    cardSheetMPcostConsumptionText.gameObject.SetActive(true);
+                    cardSheetMPcostConsumptionText.text = MpCostConsumptionLabel;
                 }
-                else if (owner != null && owner.HasEyeStrainEffect())
+
+                int displayMp = owner != null && owner.HasEyeStrainEffect()
+                    ? owner.GetEffectiveMagicMpCost(cardData.mpCost)
+                    : cardData.mpCost;
+                cardSheetMPcostText.text = FormatMagicMpCostValueRichText(
+                    displayMp, mpCostLabelFontSize, mpCostValueFontSize);
+
+                if (owner != null && owner.HasEyeStrainEffect())
                 {
-                    int eff = owner.GetEffectiveMagicMpCost(cardData.mpCost);
-                    cardSheetMPcostText.text = $"消費MP {eff}";
                     if (mpBg != null) mpBg.color = mpCostEyeStrainBoxColor;
-                    cardSheetMPcostText.color = mpCostEyeStrainTextColor;
+                    ApplyMpCostLabelColors(mpCostEyeStrainTextColor);
                 }
                 else
                 {
-                    cardSheetMPcostText.text = $"消費MP {cardData.mpCost}";
                     if (mpBg != null) mpBg.color = mpCostBoxDefaultColor;
-                    cardSheetMPcostText.color = mpCostTextDefaultColor;
+                    ApplyMpCostLabelColors(mpCostTextDefaultColor);
                 }
             }
-            else
-                cardSheetMPcostText.text = "";
         }
 
         if (goldIcon != null)
@@ -316,7 +444,10 @@ public class CardSheetDisplay : MonoBehaviour
         {
             goldValueText.gameObject.SetActive(!isMagic);
             if (!isMagic && cardData != null)
-                goldValueText.text = $"¥ {cardData.cardValue}";
+            {
+                goldValueText.text = FormatGoldValueRichText(
+                    cardData.cardValue, goldValueSymbolFontSize, goldValueNumberFontSize);
+            }
             else
                 goldValueText.text = "";
         }
@@ -353,6 +484,9 @@ public class CardSheetDisplay : MonoBehaviour
             if (atkDefText) atkDefText.color = Color.black;
             if (descText) descText.color = Color.black;
         }
+
+        bool attributeIconVisible = attributeIcon != null && attributeIcon.gameObject.activeSelf;
+        ApplyAtkDefHorizontalLayout(attributeIconVisible);
     }
     
     public CardData GetCardData()

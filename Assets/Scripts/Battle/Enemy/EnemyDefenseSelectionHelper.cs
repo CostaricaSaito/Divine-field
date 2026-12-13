@@ -39,7 +39,7 @@ public static class EnemyDefenseSelectionHelper
             var card = cards[i];
             if (card == null) continue;
             if (skipOnlineMagic && card.cardType == CardType.Magic) continue;
-            handRefill?.RecordEnemyUse(card);
+            handRefill?.CommitEnemyHandCardUse(card, battleManager.cpuHand);
             battleProcessor?.UseCard(card, battleManager.cpuHand);
         }
     }

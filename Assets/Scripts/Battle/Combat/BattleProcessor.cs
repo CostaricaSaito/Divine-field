@@ -111,12 +111,7 @@ public class BattleProcessor : MonoBehaviour
             return;
         }
 
-        // カードを裏向きにする
-        if (card.cardUI != null)
-        {
-            card.cardUI.Setup(null, cardDealer?.CardBackSprite, playerHandRareBackPresentation: false);
-            card.cardUI.button.interactable = false;
-        }
+        // 裏向き＋次カードへの差し替えは HandRefillService.Commit*HandCardUse で一括処理する。
 
         Debug.Log($"[BattleProcessor] カード使用: {card.cardName}");
     }
@@ -1043,15 +1038,9 @@ public class BattleProcessor : MonoBehaviour
         BattleUIManager.I?.UpdateStatus(playerStatus, enemyStatus);
     }
 
-    /// <summary>命中後：0 は「ピコッ」、1 以上は <see cref="SoundEffectCatalogSO.PlayBattleDamage"/>。</summary>
+    /// <summary>命中後のダメージ同伴 SE（<see cref="SoundEffectCatalogSO.PlayBattleDamage"/>）。</summary>
     private void PlayDamageSE(int finalDamage)
     {
-        if (finalDamage <= 0)
-        {
-            SoundEffectPlayer.I?.Play("Assets/SE/ピコッ.mp3");
-            return;
-        }
-
         SoundEffectCatalogSO.Get()?.PlayBattleDamage(finalDamage);
     }
 

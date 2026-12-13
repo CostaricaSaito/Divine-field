@@ -178,6 +178,9 @@ public static class NetworkBattleBridge
         public RemoteEconomicKind EconomicKind;
         /// <summary>Buy: card taken from defender hand. Sell: card sold from attacker hand.</summary>
         public string EconomicCardName;
+        public int ExchangeBeforeHp;
+        public int ExchangeBeforeMp;
+        public int ExchangeBeforeGp;
         public int ExchangeAfterHp;
         public int ExchangeAfterMp;
         public int ExchangeAfterGp;
@@ -431,7 +434,7 @@ public static class NetworkBattleBridge
         writer.WriteValueSafe((byte)MsgType.Attack);
         WriteCardNames(writer, cards, out int count);
         writer.WriteValueSafe(targetSelf);
-        WriteEconomicPayload(writer, RemoteEconomicKind.None, "", 0, 0, 0);
+        WriteEconomicPayload(writer, RemoteEconomicKind.None, "", 0, 0, 0, 0, 0, 0);
         Send(writer);
         Debug.Log($"[NetworkBattleBridge] Sent Attack ({count} cards, targetSelf={targetSelf})");
     }
@@ -443,7 +446,7 @@ public static class NetworkBattleBridge
         writer.WriteValueSafe(1);
         writer.WriteValueSafe(EconomicActionNames.Buy);
         writer.WriteValueSafe(false);
-        WriteEconomicPayload(writer, RemoteEconomicKind.Buy, targetCardName, 0, 0, 0);
+        WriteEconomicPayload(writer, RemoteEconomicKind.Buy, targetCardName, 0, 0, 0, 0, 0, 0);
         Send(writer);
         Debug.Log($"[NetworkBattleBridge] Sent Economic Buy (target={targetCardName})");
     }
@@ -455,20 +458,22 @@ public static class NetworkBattleBridge
         writer.WriteValueSafe(1);
         writer.WriteValueSafe(EconomicActionNames.Sell);
         writer.WriteValueSafe(false);
-        WriteEconomicPayload(writer, RemoteEconomicKind.Sell, soldCardName, 0, 0, 0);
+        WriteEconomicPayload(writer, RemoteEconomicKind.Sell, soldCardName, 0, 0, 0, 0, 0, 0);
         Send(writer);
         Debug.Log($"[NetworkBattleBridge] Sent Economic Sell (card={soldCardName})");
     }
 
-    public static void SendEconomicExchange(int afterHp, int afterMp, int afterGp)
+    public static void SendEconomicExchange(
+        int beforeHp, int beforeMp, int beforeGp,
+        int afterHp, int afterMp, int afterGp)
     {
         using var writer = new FastBufferWriter(128, Allocator.Temp);
         writer.WriteValueSafe((byte)MsgType.Attack);
         writer.WriteValueSafe(0);
         writer.WriteValueSafe(false);
-        WriteEconomicPayload(writer, RemoteEconomicKind.Exchange, "", afterHp, afterMp, afterGp);
+        WriteEconomicPayload(writer, RemoteEconomicKind.Exchange, "", beforeHp, beforeMp, beforeGp, afterHp, afterMp, afterGp);
         Send(writer);
-        Debug.Log($"[NetworkBattleBridge] Sent Economic Exchange (HP={afterHp}, MP={afterMp}, GP={afterGp})");
+        Debug.Log($"[NetworkBattleBridge] Sent Economic Exchange (before HP/MP/GP={beforeHp}/{beforeMp}/{beforeGp} -> after={afterHp}/{afterMp}/{afterGp})");
     }
 
     public static void SendPrayer()
@@ -477,7 +482,7 @@ public static class NetworkBattleBridge
         writer.WriteValueSafe((byte)MsgType.Attack);
         writer.WriteValueSafe(0);
         writer.WriteValueSafe(false);
-        WriteEconomicPayload(writer, RemoteEconomicKind.Prayer, "", 0, 0, 0);
+        WriteEconomicPayload(writer, RemoteEconomicKind.Prayer, "", 0, 0, 0, 0, 0, 0);
         Send(writer);
         Debug.Log("[NetworkBattleBridge] Sent Prayer");
     }
@@ -486,12 +491,18 @@ public static class NetworkBattleBridge
         FastBufferWriter writer,
         RemoteEconomicKind kind,
         string cardName,
+        int beforeHp,
+        int beforeMp,
+        int beforeGp,
         int afterHp,
         int afterMp,
         int afterGp)
     {
         writer.WriteValueSafe((byte)kind);
         writer.WriteValueSafe(cardName ?? "");
+        writer.WriteValueSafe(beforeHp);
+        writer.WriteValueSafe(beforeMp);
+        writer.WriteValueSafe(beforeGp);
         writer.WriteValueSafe(afterHp);
         writer.WriteValueSafe(afterMp);
         writer.WriteValueSafe(afterGp);
@@ -502,6 +513,9 @@ public static class NetworkBattleBridge
         reader.ReadValueSafe(out byte kindRaw);
         attack.EconomicKind = (RemoteEconomicKind)kindRaw;
         reader.ReadValueSafe(out attack.EconomicCardName);
+        reader.ReadValueSafe(out attack.ExchangeBeforeHp);
+        reader.ReadValueSafe(out attack.ExchangeBeforeMp);
+        reader.ReadValueSafe(out attack.ExchangeBeforeGp);
         reader.ReadValueSafe(out attack.ExchangeAfterHp);
         reader.ReadValueSafe(out attack.ExchangeAfterMp);
         reader.ReadValueSafe(out attack.ExchangeAfterGp);

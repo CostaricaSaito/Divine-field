@@ -164,8 +164,7 @@ public static class OrbIceageFreezeFlow
             return;
         }
 
-        int slotIndex = defenseCard.cardUI != null ? defenseCard.cardUI.transform.GetSiblingIndex() : -1;
-        if (slotIndex >= 0) handRefill?.RecordPlayerUseSlot(slotIndex);
+        handRefill?.CommitPlayerHandCardUse(defenseCard, bm.playerHand);
         battleProcessor.UseCard(defenseCard, bm.playerHand);
     }
 

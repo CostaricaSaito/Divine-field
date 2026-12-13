@@ -235,6 +235,27 @@ public class BattleDebugTools : MonoBehaviour
         DebugSetBattleTurnDisplay(49);
     }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    [ContextMenu("デバッグ：購入・売却をすぐ使えるようにする")]
+    public void DebugMakeBuySellImmediatelyAvailable()
+    {
+        if (!EnsurePlaying()) return;
+        ApplyDebugMakeBuySellImmediatelyAvailable();
+    }
+
+    [ContextMenu("デバッグ：CPUの次の行動を購入に固定")]
+    public void DebugArmNextCpuBuy()
+    {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (!EnsurePlaying()) return;
+        EnemyCpuAttackPlanner.DebugForceNextCpuBuy = true;
+        Debug.Log("[BattleDebugTools] 次のCPU攻撃フェーズで購入を実行します（1回のみ・CD/GP条件は無視）。");
+#else
+        Debug.LogWarning("[BattleDebugTools] CPU購入デバッグは Editor / Development ビルドでのみ利用できます。");
+#endif
+    }
+#endif
+
     /// <summary>UI の「ターンN」表示をデバッグで上書きする。</summary>
     public void DebugSetBattleTurnDisplay(int targetDisplay)
     {
@@ -533,7 +554,56 @@ public class BattleDebugTools : MonoBehaviour
         if (GUILayout.Button("ターンカウントを49に設定", _debugPanelButtonStyle))
             DebugSetTurnCountTo49();
 
+        GUILayout.Space(4f);
+        DrawBuySellCooldownDebugControls();
+
         GUI.DragWindow(new Rect(0f, 0f, 10000f, dragTitleH));
+    }
+
+    private void DrawBuySellCooldownDebugControls()
+    {
+        var economy = EconomicAction.I;
+        int playerBuyCd = economy != null ? economy.GetBuyCooldown() : -1;
+        int playerSellCd = economy != null ? economy.GetSellCooldown() : -1;
+        int turnLock = economy != null ? economy.GetBuySellTurnsUntilUnlock() : -1;
+        var enemyEco = battleManager.EnemyCpuEconomy;
+        int enemyBuyCd = enemyEco != null ? enemyEco.GetBuyCooldown() : -1;
+        int enemySellCd = enemyEco != null ? enemyEco.GetSellCooldown() : -1;
+
+        GUILayout.Label("経済（買う／売る）", _debugPanelLineStyle);
+        GUILayout.Label(
+            $"P CD 買:{playerBuyCd} 売:{playerSellCd} / E CD 買:{enemyBuyCd} 売:{enemySellCd}（解放まで:{turnLock}）",
+            _debugPanelLineStyle);
+
+        if (GUILayout.Button("購入・売却をすぐ使えるようにする", _debugPanelButtonStyle))
+            ApplyDebugMakeBuySellImmediatelyAvailable();
+
+        if (GUILayout.Button("CPUの次の行動を購入に固定（1回）", _debugPanelButtonStyle))
+            DebugArmNextCpuBuy();
+    }
+
+    private void ApplyDebugMakeBuySellImmediatelyAvailable()
+    {
+        if (!EnsurePlaying()) return;
+
+        EconomicAction.I?.DebugResetBuySellCooldowns();
+        battleManager.EnemyCpuEconomy?.ResetBuySellCooldowns();
+
+        var counters = battleManager.SummonTurnCounters;
+        if (counters != null)
+        {
+            int unlockTurn = EconomicActionRules.BuySellUnlockBattleTurnDisplay;
+            if (counters.CurrentBattleTurnDisplay < unlockTurn)
+            {
+                counters.DebugSetCurrentBattleTurnDisplay(unlockTurn);
+                BattleUIManager.I?.RefreshTurnCountDisplay(counters, battleManager.CurrentTurnOwner);
+                battleManager.RefreshSummonSkillButtonInteractables();
+            }
+        }
+
+        BattleUIManager.I?.UpdateEconomicActionButtons();
+
+        Debug.Log("[BattleDebugTools] 購入・売却をすぐ使用可能にしました（CD0＋ターン解放）。");
     }
 
     private void DrawAilmentDebugWindow(int windowId)

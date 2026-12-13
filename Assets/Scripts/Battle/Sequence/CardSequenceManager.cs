@@ -421,6 +421,20 @@ public class CardSequenceManager : MonoBehaviour
         {
             var combatDefenseCards = FreeMagicCastRules.ExcludeCatalystsFromCombatStats(selectedCards);
             CardData primaryDefenseCard = combatDefenseCards.Count > 0 ? combatDefenseCards[0] : null;
+
+            if (BuyRules.IsBuyAttack(attackCards)
+                && battleManager.DefenderPublic == PlayerType.Player
+                && BuyRules.IsFullReflectionOnlySelection(combatDefenseCards))
+            {
+                await BuyFullReflectionFlow.RunPlayerDefenseReflectAsync(battleManager, cancellationToken);
+                if (!cancellationToken.IsCancellationRequested && !battleManager.IsGameEndTriggered)
+                {
+                    cardStatsDisplay?.ClearSequenceCardsAndAttackDisplayLocks();
+                    cardStatsDisplay?.UpdateDisplay();
+                }
+                return;
+            }
+
             var reactiveKind = battleManager.DefenderPublic == PlayerType.Player
                 ? ReactiveDefenseRules.Classify(combatDefenseCards, attackCards)
                 : ReactiveDefenseKind.Normal;
@@ -721,7 +735,7 @@ public class CardSequenceManager : MonoBehaviour
                     if (defCard == null) continue;
                     if (battleManager != null && battleManager.IsOnlineMatch && defCard.cardType == CardType.Magic)
                         continue;
-                    handRefill?.RecordEnemyUse(defCard);
+                    handRefill?.CommitEnemyHandCardUse(defCard, defHand);
                     battleProcessor.UseCard(defCard, defHand);
                 }
             }
@@ -893,11 +907,9 @@ public class CardSequenceManager : MonoBehaviour
         {
             if (card == null) continue;
 
-            int slotIndex = card.cardUI != null ? card.cardUI.transform.GetSiblingIndex() : -1;
-            if (slotIndex >= 0)
-                handRefill?.RecordPlayerUseSlot(slotIndex);
+            handRefill?.CommitPlayerHandCardUse(card, battleManager.playerHand);
             battleProcessor.UseCard(card, battleManager.playerHand);
-            Debug.Log($"[CardSequenceManager] {cardType}カード処理: {card.cardName} (スロット: {slotIndex})");
+            Debug.Log($"[CardSequenceManager] {cardType}カード処理: {card.cardName}");
         }
 
         // 手札の魔法カードの裏面化・UseCard は ApplyMagicCardToPoolAsync 内で実施済み
@@ -934,10 +946,9 @@ public class CardSequenceManager : MonoBehaviour
             battleManager.SetCurrentAttackCard(card);
         }
 
-        int normalSlotIndex = (card.cardUI != null) ? card.cardUI.transform.GetSiblingIndex() : -1;
-        if (normalSlotIndex >= 0) handRefill?.RecordPlayerUseSlot(normalSlotIndex);
+        handRefill?.CommitPlayerHandCardUse(card, battleManager.playerHand);
         battleProcessor.UseCard(card, battleManager.playerHand);
-        Debug.Log($"[CardSequenceManager] 単一{cardType}カード処理: {card.cardName} (スロット: {normalSlotIndex})");
+        Debug.Log($"[CardSequenceManager] 単一{cardType}カード処理: {card.cardName}");
     }
 
     /// <summary>
@@ -994,8 +1005,7 @@ public class CardSequenceManager : MonoBehaviour
 
             if (card.cardUI != null)
             {
-                int slotIndex = card.cardUI.transform.GetSiblingIndex();
-                handRefill?.RecordPlayerUseSlot(slotIndex);
+                handRefill?.CommitPlayerHandCardUse(card, battleManager.playerHand);
                 battleProcessor.UseCard(card, battleManager.playerHand);
             }
 
@@ -1328,7 +1338,7 @@ public class CardSequenceManager : MonoBehaviour
 
         foreach (var card in normalCards)
         {
-            handRefill?.RecordEnemyUse(card);
+            handRefill?.CommitEnemyHandCardUse(card, battleManager.cpuHand);
             battleProcessor.UseCard(card, battleManager.cpuHand);
         }
     }
@@ -1347,7 +1357,7 @@ public class CardSequenceManager : MonoBehaviour
 
         if (isFromHand)
         {
-            handRefill?.RecordEnemyUse(card);
+            handRefill?.CommitEnemyHandCardUse(card, battleManager.cpuHand);
             battleProcessor.UseCard(card, battleManager.cpuHand);
             MagicPoolManager.I.TryUseMagicCard(
                 card,
@@ -1407,7 +1417,7 @@ public class CardSequenceManager : MonoBehaviour
 
         await RunMagicalExplosionAttackIntroAsync(revealed, es, ps, cancellationToken);
 
-        handRefill?.RecordEnemyUse(meCard);
+        handRefill?.CommitEnemyHandCardUse(meCard, battleManager.cpuHand);
         battleProcessor.UseCard(meCard, battleManager.cpuHand);
         battleManager.SetCurrentAttackCard(meCard);
     }
@@ -1686,15 +1696,9 @@ public class CardSequenceManager : MonoBehaviour
         }
         var ownHand = side == Side.Player ? battleManager.playerHand : battleManager.cpuHand;
         if (ownHand == battleManager.playerHand)
-        {
-            if (archMagicCard.cardUI != null)
-            {
-                int slotIndex = archMagicCard.cardUI.transform.GetSiblingIndex();
-                handRefill?.RecordPlayerUseSlot(slotIndex);
-            }
-        }
+            handRefill?.CommitPlayerHandCardUse(archMagicCard, battleManager.playerHand);
         else
-            handRefill?.RecordEnemyUse(archMagicCard);
+            handRefill?.CommitEnemyHandCardUse(archMagicCard, battleManager.cpuHand);
         battleProcessor.UseCard(archMagicCard, ownHand);
 
         // 500ms インターバル

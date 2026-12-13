@@ -361,8 +361,7 @@ public static class ReactiveDefenseChain
                 }
                 if (IsConsumed(c, PlayerType.Player)) continue;
 
-                int slot = c.cardUI != null ? c.cardUI.transform.GetSiblingIndex() : -1;
-                if (slot >= 0) _handRefill?.RecordPlayerUseSlot(slot);
+                _handRefill?.CommitPlayerHandCardUse(c, _bm.playerHand);
                 _processor.UseCard(c, _bm.playerHand);
             }
         }

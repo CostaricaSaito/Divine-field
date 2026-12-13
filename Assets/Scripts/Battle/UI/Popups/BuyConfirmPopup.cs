@@ -48,8 +48,6 @@ public class BuyConfirmPopup : MonoBehaviour
 
     private void OnConfirmClicked()
     {
-        SoundEffectPlayer.I?.Play("Assets/SE/「お金を入れてね」.mp3");
-
         var confirm = onConfirm;
         MarkClosedAndClearCallbacks();
         confirm?.Invoke();

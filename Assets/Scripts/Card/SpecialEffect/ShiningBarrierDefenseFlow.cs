@@ -69,8 +69,7 @@ public static class ShiningBarrierDefenseFlow
             await bm.Sequences.ApplyMagicCardToPoolForReflectionOrParryDefenseAsync(barrierCard, ct);
         else
         {
-            int slotIndex = barrierCard.cardUI != null ? barrierCard.cardUI.transform.GetSiblingIndex() : -1;
-            if (slotIndex >= 0) handRefill?.RecordPlayerUseSlot(slotIndex);
+            handRefill?.CommitPlayerHandCardUse(barrierCard, bm.playerHand);
             processor?.UseCard(barrierCard, bm.playerHand);
         }
 
@@ -117,7 +116,7 @@ public static class ShiningBarrierDefenseFlow
             NetworkBattleBridge.SendShiningBarrierApplied(turnTag);
         }
 
-        handRefill?.RecordEnemyUse(barrierCard);
+        handRefill?.CommitEnemyHandCardUse(barrierCard, defHand);
         processor?.UseCard(barrierCard, defHand);
         bm.UpdateTotalATKDEFDisplay();
 

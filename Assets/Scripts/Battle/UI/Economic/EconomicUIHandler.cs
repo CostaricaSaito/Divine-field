@@ -63,7 +63,13 @@ public class EconomicUIHandler : MonoBehaviour
 
         if (BattleManager.I != null)
         {
-            if (isBuyPopupOpen || BattleManager.I.IsBuyProcessActive())
+            if (BattleManager.I.IsBuyLockingBattleUi())
+            {
+                canBuy = false;
+                canSell = false;
+                canExchange = false;
+            }
+            else if (isBuyPopupOpen || BattleManager.I.IsPlayerOwnedBuyInProgress())
                 canBuy = true;
             if (BattleManager.I.IsSellProcessActive())
                 canSell = true;
@@ -100,7 +106,10 @@ public class EconomicUIHandler : MonoBehaviour
             return;
         }
 
-        if (isBuyPopupOpen || (BattleManager.I != null && BattleManager.I.IsBuyProcessActive()))
+        if (BattleManager.I != null && BattleManager.I.IsBuyLockingBattleUi())
+            return;
+
+        if (isBuyPopupOpen || (BattleManager.I != null && BattleManager.I.IsPlayerOwnedBuyInProgress()))
         {
             Debug.Log("[EconomicUIHandler] 買いアクション進行中 → キャンセル");
             CancelBuyPopup();
@@ -142,6 +151,9 @@ public class EconomicUIHandler : MonoBehaviour
     /// <summary>売るボタンが押されたときの処理</summary>
     public void OnSellButtonPressed()
     {
+        if (BattleManager.I != null && BattleManager.I.IsBuyLockingBattleUi())
+            return;
+
         if (BattleManager.I != null && BattleManager.I.IsSellProcessActive())
         {
             BattleManager.I.CancelCurrentEconomicAction();
@@ -174,6 +186,9 @@ public class EconomicUIHandler : MonoBehaviour
     /// <summary>交換ボタンが押されたときの処理</summary>
     public void OnExchangeButtonPressed()
     {
+        if (BattleManager.I != null && BattleManager.I.IsBuyLockingBattleUi())
+            return;
+
         if (BattleManager.I != null && BattleManager.I.IsExchangeProcessActive())
         {
             Debug.Log("[EconomicUIHandler] 交換ポップアップ表示中 → キャンセル");

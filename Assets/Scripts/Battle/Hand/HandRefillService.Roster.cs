@@ -43,6 +43,9 @@ public partial class HandRefillService
 
     private bool BackSlotMatches(int index, CardData card)
     {
+        if (IsPlayerSlotIndexPendingReveal(index))
+            return true;
+
         int id = card.GetInstanceID();
         for (int i = 0; i < _playerBackSlotsThisTurn.Count; i++)
         {
@@ -66,24 +69,28 @@ public partial class HandRefillService
             if (card == null) continue;
 
             var ui = card.cardUI;
-            if (ui != null && ui.GetCardData() != null)
+            if (ui != null)
             {
-                ui.Setup(null, cardBackSprite, playerHandRareBackPresentation: false);
+                ui.Setup(card, cardBackSprite, playerHandRareBackPresentation: true);
                 if (ui.button != null)
                     ui.button.interactable = false;
             }
 
-            _playerBackSlotsThisTurn.Add(new BackSlot { index = i, ui = ui, usedCard = card });
+            _playerBackSlotsThisTurn.Add(new BackSlot { index = i, ui = ui, usedCard = null });
         }
 
         for (int i = 0; i < limit; i++)
         {
             if (slots[i].Used) continue;
             var card = hand[i];
-            var ui = card != null ? card.cardUI : null;
-            if (ui == null || ui.GetCardData() != null) continue;
-            ui.Setup(card, cardBackSprite, playerHandRareBackPresentation: true);
-            ui.Reveal();
+            var ui = card?.cardUI;
+            if (ui == null) continue;
+            if (slots[i].FaceUp)
+            {
+                if (ui.GetCardData() != card)
+                    ui.Setup(card, cardBackSprite, playerHandRareBackPresentation: true);
+                ui.Reveal();
+            }
         }
     }
 
@@ -99,17 +106,18 @@ public partial class HandRefillService
                 return false;
         }
 
-        return usedCount == _enemyUsedCardsThisTurn.Count;
+        return usedCount == _enemyPendingRevealInstanceIds.Count;
     }
 
     private void RebuildEnemyUsed(List<CardData> hand, List<NetworkBattleBridge.HandRosterSlot> slots)
     {
         _enemyUsedCardsThisTurn.Clear();
+        _enemyPendingRevealInstanceIds.Clear();
         int limit = Mathf.Min(hand.Count, slots.Count);
         for (int i = 0; i < limit; i++)
         {
-            if (slots[i].Used && hand[i] != null)
-                _enemyUsedCardsThisTurn.Add(hand[i]);
+            if (!slots[i].Used || hand[i] == null) continue;
+            _enemyPendingRevealInstanceIds.Add(hand[i].GetInstanceID());
         }
     }
 }

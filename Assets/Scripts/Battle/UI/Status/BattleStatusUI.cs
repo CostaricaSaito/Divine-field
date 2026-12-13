@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
-public class BattleStatusUI : MonoBehaviour
+public partial class BattleStatusUI : MonoBehaviour
 {
     private static readonly Color FogSummonTint = new Color(0.45f, 0.45f, 0.45f, 1f);
 
@@ -114,7 +114,6 @@ public class BattleStatusUI : MonoBehaviour
             var playerSprite = player.summonData != null ? player.summonData.GetBattleStatusIconSprite() : null;
             playerSummonIcon.sprite = playerSprite;
             SummonRainbowFramePresenter.SyncIconSprite(playerSummonIcon, playerSprite);
-            playerNameText.text = player.DisplayName;
 
             UpdateRainbowLowHpOverlay(playerSummonIcon, player, viewerUnderFog, isPlayerSide: true);
 
@@ -134,7 +133,6 @@ public class BattleStatusUI : MonoBehaviour
             var enemySprite = enemy.summonData != null ? enemy.summonData.GetBattleStatusIconSprite() : null;
             enemySummonIcon.sprite = enemySprite;
             SummonRainbowFramePresenter.SyncIconSprite(enemySummonIcon, enemySprite);
-            enemyNameText.text = enemy.DisplayName;
 
             UpdateRainbowLowHpOverlay(enemySummonIcon, enemy, viewerUnderFog, isPlayerSide: false);
 
@@ -192,8 +190,7 @@ public class BattleStatusUI : MonoBehaviour
                 : CreateRuntimeAilmentIcon(row);
             if (iconGo == null) continue;
 
-            Image img = iconGo.GetComponent<Image>();
-            if (img == null) img = iconGo.GetComponentInChildren<Image>(true);
+            Image img = ResolveAilmentArtworkImage(iconGo);
             if (img != null)
             {
                 img.sprite = spr;
@@ -223,6 +220,25 @@ public class BattleStatusUI : MonoBehaviour
         le.minHeight = ailmentIconSize.y;
 
         return go;
+    }
+
+    private static Image ResolveAilmentArtworkImage(GameObject iconRoot)
+    {
+        if (iconRoot == null) return null;
+
+        Transform artwork = iconRoot.transform.Find("ArtworkSlot");
+        if (artwork != null)
+        {
+            var slotImage = artwork.GetComponent<Image>();
+            if (slotImage != null)
+                return slotImage;
+        }
+
+        var rootImage = iconRoot.GetComponent<Image>();
+        if (rootImage != null)
+            return rootImage;
+
+        return iconRoot.GetComponentInChildren<Image>(true);
     }
 
     private void StopHpmgpNumberAnimationIfAny()

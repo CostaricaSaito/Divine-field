@@ -134,8 +134,7 @@ public sealed class BattleBootstrap
             host.EnemyStatus,
             host.PlayerHand,
             host.CpuHand,
-            host.CardDealer,
-            host.CardPurchaseAnimation);
+            host.CardDealer);
 
         GameObject sellPopupPrefab = null;
         Canvas popupCanvas = null;
@@ -203,5 +202,6 @@ public sealed class BattleBootstrap
     private static void RefreshStartupDisplays(IBattleBootstrapHost host)
     {
         host.CardStatsDisplay?.UpdateDisplay();
+        host.StatusUI?.RefreshIdentityDisplay(host.PlayerStatus, host.EnemyStatus);
     }
 }

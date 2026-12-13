@@ -37,6 +37,20 @@ public static class EnemyCpuDefensePlanner
         List<CardData> incoming,
         PlayerStatus enemyStatus)
     {
+        if (incoming != null && incoming.Count > 0 && incoming[0] != null
+            && incoming[0].cardName == EconomicActionNames.Buy)
+        {
+            var buyReflect = FindFullReflection(cpuHand, incoming);
+            if (buyReflect != null)
+            {
+                Debug.Log($"[EnemyAI] Buy defense uses full reflection: {buyReflect.cardName}");
+                return EnemyCpuDefensePick.Of(buyReflect);
+            }
+
+            Debug.Log("[EnemyAI] Buy defense: pass");
+            return EnemyCpuDefensePick.None;
+        }
+
         if (incoming != null && CardRules.IsStatusConduitMagicAttackCombo(incoming))
         {
             if (cpuHand != null)

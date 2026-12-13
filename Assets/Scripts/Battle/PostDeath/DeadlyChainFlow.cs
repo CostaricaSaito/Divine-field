@@ -136,13 +136,12 @@ public static class DeadlyChainFlow
             if (battleManager.IsOnlineMatch && defCard.cardType == CardType.Magic) continue;
             if (attackerIsPlayer)
             {
-                handRefill?.RecordEnemyUse(defCard);
+                handRefill?.CommitEnemyHandCardUse(defCard, battleManager.cpuHand);
                 battleProcessor.UseCard(defCard, battleManager.cpuHand);
             }
             else
             {
-                int slot = defCard.cardUI != null ? defCard.cardUI.transform.GetSiblingIndex() : -1;
-                if (slot >= 0) handRefill?.RecordPlayerUseSlot(slot);
+                handRefill?.CommitPlayerHandCardUse(defCard, battleManager.playerHand);
                 battleProcessor.UseCard(defCard, battleManager.playerHand);
             }
         }
@@ -200,14 +199,9 @@ public static class DeadlyChainFlow
     {
         var hand = deadIsPlayer ? battleManager.playerHand : battleManager.cpuHand;
         if (deadIsPlayer)
-        {
-            int slot = chainCard?.cardUI != null ? chainCard.cardUI.transform.GetSiblingIndex() : -1;
-            if (slot >= 0) handRefill?.RecordPlayerUseSlot(slot);
-        }
+            handRefill?.CommitPlayerHandCardUse(chainCard, hand);
         else
-        {
-            handRefill?.RecordEnemyUse(chainCard);
-        }
+            handRefill?.CommitEnemyHandCardUse(chainCard, hand);
         battleProcessor.UseCard(chainCard, hand);
     }
 }

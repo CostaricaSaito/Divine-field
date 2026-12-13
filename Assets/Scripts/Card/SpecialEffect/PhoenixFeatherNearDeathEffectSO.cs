@@ -48,17 +48,10 @@ public sealed class PhoenixFeatherNearDeathEffectSO : NearDeathCardEffectSO
         if (battleProcessor != null && hand != null)
         {
             if (ownerSide == PlayerType.Player)
-            {
-                int slot = NearDeathCardRules.GetHandSlotIndex(card);
-                if (slot >= 0)
-                    handRefill?.RecordPlayerUseSlot(slot);
-                battleProcessor.UseCard(card, hand);
-            }
+                handRefill?.CommitPlayerHandCardUse(card, hand);
             else
-            {
-                handRefill?.RecordEnemyUse(card);
-                battleProcessor.UseCard(card, hand);
-            }
+                handRefill?.CommitEnemyHandCardUse(card, hand);
+            battleProcessor.UseCard(card, hand);
         }
 
         battleManager.RecordNearDeathConsumptionForOnlineSync(ownerSide, card.cardName);

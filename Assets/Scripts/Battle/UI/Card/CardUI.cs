@@ -35,6 +35,7 @@ public class CardUI : MonoBehaviour
     private bool isFaceUp = false;
     private bool isHighlighted = false;
     private bool playerHandRareBackPresentation;
+    private bool premiumHandBackRainbowEvenWhenDisadvantaged;
 
     private void Awake()
     {
@@ -47,12 +48,14 @@ public class CardUI : MonoBehaviour
         CardData data,
         Sprite back,
         bool playerHandRareBackPresentation = false,
-        HitRateApplicability.HandContext hitRateHandContext = HitRateApplicability.HandContext.PlayerHand)
+        HitRateApplicability.HandContext hitRateHandContext = HitRateApplicability.HandContext.PlayerHand,
+        bool premiumHandBackRainbowEvenWhenDisadvantaged = false)
     {
         cardData = data;
         backSprite = back;
         isFaceUp = false;
         this.playerHandRareBackPresentation = playerHandRareBackPresentation;
+        this.premiumHandBackRainbowEvenWhenDisadvantaged = premiumHandBackRainbowEvenWhenDisadvantaged;
         _hitRateHandContext = hitRateHandContext;
 
         ShowBack();
@@ -145,8 +148,8 @@ public class CardUI : MonoBehaviour
     {
         bool show = !isFaceUp
                     && playerHandRareBackPresentation
-                    && cardData != null
-                    && cardData.HasPremiumHandPresentation();
+                    && CardRarityExtensions.ShouldShowPremiumHandBackRainbow(
+                        cardData, PlayerType.Player, premiumHandBackRainbowEvenWhenDisadvantaged);
         SetRareBackOverlayActive(show);
     }
 

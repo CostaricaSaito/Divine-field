@@ -54,23 +54,36 @@ public class RemotePlayerAgent : EnemyAI
             return null;
         }
 
-        await Task.Delay(400);
-
         if (remoteAttack.EconomicKind == NetworkBattleBridge.RemoteEconomicKind.Exchange)
         {
             Debug.Log("[RemotePlayerAgent] Remote exchange action");
-            var bm = BattleManager.I;
-            if (bm != null && bm.ExchangeFeatureInternal != null)
+            int beforeHp = remoteAttack.ExchangeBeforeHp;
+            int beforeMp = remoteAttack.ExchangeBeforeMp;
+            int beforeGp = remoteAttack.ExchangeBeforeGp;
+            int afterHp = remoteAttack.ExchangeAfterHp;
+            int afterMp = remoteAttack.ExchangeAfterMp;
+            int afterGp = remoteAttack.ExchangeAfterGp;
+
+            if (beforeHp == afterHp && beforeMp == afterMp && beforeGp == afterGp)
             {
-                bm.ExchangeFeatureInternal.MirrorRemoteExchange(
-                    bm.GetEnemyStatus(),
-                    remoteAttack.ExchangeAfterHp,
-                    remoteAttack.ExchangeAfterMp,
-                    remoteAttack.ExchangeAfterGp);
-                bm.EnemyCpuEconomy?.SetExchangeCooldown();
+                ApplyRemoteExchangeStats(enemyStatus, afterHp, afterMp, afterGp);
             }
+            else
+            {
+                await ExchangeConfirmPresentation.PlayAsync(
+                    Side.Enemy,
+                    beforeHp, beforeMp, beforeGp,
+                    afterHp, afterMp, afterGp,
+                    enemyStatus,
+                    CancellationToken.None);
+            }
+
+            BattleUIManager.I?.UpdateStatus(BattleManager.I?.GetPlayerStatus(), enemyStatus);
+            BattleManager.I?.EnemyCpuEconomy?.SetExchangeCooldown();
             return null;
         }
+
+        await Task.Delay(400);
 
         if (remoteAttack.EconomicKind == NetworkBattleBridge.RemoteEconomicKind.Prayer)
         {
@@ -176,7 +189,7 @@ public class RemotePlayerAgent : EnemyAI
                 if (card == null || card.cardType == CardType.Magic) continue;
                 if (!FreeMagicCastRules.IsCombatCatalyst(card, resolved) && primaryNormal == null)
                     primaryNormal = card;
-                handRefill?.RecordEnemyUse(card);
+                handRefill?.CommitEnemyHandCardUse(card, cpuHand);
                 battleProcessor.UseCard(card, cpuHand);
             }
         }
@@ -260,7 +273,7 @@ public class RemotePlayerAgent : EnemyAI
                 foreach (var card in resolved)
                 {
                     if (card == null || card.cardType == CardType.Magic) continue;
-                    bm?.HandRefill?.RecordEnemyUse(card);
+                    bm?.HandRefill?.CommitEnemyHandCardUse(card, cpuHand);
                     bm?.battleProcessor?.UseCard(card, cpuHand);
                 }
             }
@@ -372,7 +385,7 @@ public class RemotePlayerAgent : EnemyAI
         }
         else
         {
-            handRefill?.RecordEnemyUse(card);
+            handRefill?.CommitEnemyHandCardUse(card, cpuHand);
             battleProcessor?.UseCard(card, cpuHand);
             MagicPoolManager.I?.TryUseMagicCard(
                 card, cpuHand, BattleManager.MaxHandCards,
@@ -447,6 +460,14 @@ public class RemotePlayerAgent : EnemyAI
         }
 
         return result;
+    }
+
+    static void ApplyRemoteExchangeStats(PlayerStatus status, int afterHp, int afterMp, int afterGp)
+    {
+        if (status == null) return;
+        status.currentHP = Mathf.Max(afterHp, 0);
+        status.currentMP = Mathf.Clamp(afterMp, 0, status.maxMP);
+        status.currentGP = Mathf.Clamp(afterGp, 0, status.maxGP);
     }
 
     public static bool ShouldDeferRemoteAttackBookkeeping(List<CardData> resolved)

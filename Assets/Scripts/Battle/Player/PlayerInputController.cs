@@ -359,8 +359,6 @@ public sealed class PlayerInputController
                 bool magicFromMagicPanel = card.cardType == CardType.Magic
                     && BattleUIManager.I != null
                     && BattleUIManager.I.IsPlayerMagicCardUiOnMagicPanel(card);
-                if (slotIndex >= 0 && !magicFromMagicPanel)
-                    _host.HandRefill?.RecordPlayerUseSlot(slotIndex);
 
                 _ = RunPlayerSkipDefenseImmediateAsync(card, slotIndex, waiveMagicMp);
                 return;
@@ -429,10 +427,18 @@ public sealed class PlayerInputController
             && _host.CurrentAttackCard != null
             && EconomicActionNames.IsEconomicAttack(_host.CurrentAttackCard.cardName))
         {
-            BattleUIManager.I?.ShowInfoPopupOnCardPanel(
-                "経済アクションは「許す」のみ有効です", new Color(0.95f, 0.55f, 0.15f));
-            UnlockUseButton();
-            return;
+            bool buyFullReflection = _host.CurrentAttackCard.cardName == EconomicActionNames.Buy
+                && BuyRules.IsFullReflectionOnlySelection(selectedDefenseCards);
+            if (!buyFullReflection)
+            {
+                string message = _host.CurrentAttackCard.cardName == EconomicActionNames.Buy
+                    ? "購入には完全反射しか使えません"
+                    : "経済アクションは「許す」のみ有効です";
+                BattleUIManager.I?.ShowInfoPopupOnCardPanel(
+                    message, new Color(0.95f, 0.55f, 0.15f));
+                UnlockUseButton();
+                return;
+            }
         }
 
         if (_host.Defender == PlayerType.Player && selectedDefenseCards.Count > 0)
@@ -492,9 +498,7 @@ public sealed class PlayerInputController
         {
             var card = selection[i];
             if (card == null || !FreeMagicCastRules.IsCombatCatalyst(card, selection)) continue;
-            int slotIndex = (card.cardUI != null) ? card.cardUI.transform.GetSiblingIndex() : -1;
-            if (slotIndex >= 0)
-                _host.HandRefill?.RecordPlayerUseSlot(slotIndex);
+            _host.HandRefill?.CommitPlayerHandCardUse(card, _host.PlayerHand);
             _host.BattleProcessor?.UseCard(card, _host.PlayerHand);
         }
     }
@@ -560,6 +564,7 @@ public sealed class PlayerInputController
                         await BattleUIManager.I.PlayMagicFlyHandToPanelAsync(card, slot);
                     }
 
+                    _host.HandRefill?.CommitPlayerHandCardUse(card, _host.PlayerHand);
                     _host.BattleProcessor.UseCard(card, _host.PlayerHand);
 
                     System.Action drawCb = () => _host.DrawOneCard();
@@ -568,6 +573,7 @@ public sealed class PlayerInputController
             }
             else
             {
+                _host.HandRefill?.CommitPlayerHandCardUse(card, _host.PlayerHand);
                 _host.BattleProcessor.UseCard(card, _host.PlayerHand);
             }
 

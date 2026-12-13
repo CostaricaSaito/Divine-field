@@ -356,7 +356,8 @@ public class HandReloadController : MonoBehaviour
         {
             try
             {
-                work = bm.HandRefill.BeginHandReloadReplaceAllFaceDown(toReplace, bm.playerHand);
+                work = bm.HandRefill.BeginHandReloadReplaceAllFaceDown(
+                    toReplace, bm.playerHand, PlayerType.Player, massSwapPremiumBackPreview: true);
             }
             catch (Exception e)
             {

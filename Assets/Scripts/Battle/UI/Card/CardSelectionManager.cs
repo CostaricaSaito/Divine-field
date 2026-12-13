@@ -27,6 +27,9 @@ public class CardSelectionManager : MonoBehaviour
         if (card.cardUI != null && card.cardUI.IsFaceDown())
             return false;
 
+        if (!IsCardBoundToPlayerHandData(card))
+            return false;
+
         if (HandReloadController.I != null && HandReloadController.I.IsHandReloadUiBlocking)
             return false;
 
@@ -478,5 +481,17 @@ public class CardSelectionManager : MonoBehaviour
         }
 
         return false;
+    }
+
+    private static bool IsCardBoundToPlayerHandData(CardData card)
+    {
+        var bm = BattleManager.I;
+        if (bm == null || card == null || card.cardUI == null || bm.handPanel == null)
+            return true;
+
+        if (!card.cardUI.transform.IsChildOf(bm.handPanel))
+            return true;
+
+        return bm.playerHand != null && bm.playerHand.Contains(card);
     }
 }

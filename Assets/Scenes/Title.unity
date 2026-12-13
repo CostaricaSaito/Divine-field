@@ -1708,7 +1708,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   targetSceneName: Main
-  clickSeAddress: "Assets/SE/\u30D0\u30C8\u30EB\u958B\u59CB2.mp3"
+  clickSoundSource: 2
+  clickSeAddress: 
 --- !u!1 &713701635
 GameObject:
   m_ObjectHideFlags: 0

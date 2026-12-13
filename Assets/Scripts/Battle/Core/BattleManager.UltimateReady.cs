@@ -24,6 +24,12 @@
     bool IBattlePhaseControllerHost.TryConsumeUltimateReadyPresentation()
         => _ultimateReadyTracker.TryConsumePendingPresentation(playerStatus);
 
+    public void ShowEnemyUltimateReadyBannerIfPending()
+    {
+        if (!_ultimateReadyTracker.TryConsumeEnemyUltimateReadyBanner(enemyStatus)) return;
+        BattleNotificationPresenter.Show(Side.Enemy, BattleNotificationPresenter.UltimateReadyMessage);
+    }
+
     /// <summary>Roll disadvantage chance at turn owner's StandBy; latch, BGM, and Ultimate Ready on success.</summary>
     public void TryRollDisadvantageAtStandBy(PlayerType turnOwner)
     {
@@ -48,7 +54,7 @@
         if (turnOwner == PlayerType.Player)
             _ultimateReadyTracker.NotifyLatchedAtStandBy();
         else if (UltimateReadyRules.IsAvailable(self))
-            BattleNotificationPresenter.Show(Side.Enemy, BattleNotificationPresenter.UltimateReadyMessage);
+            _ultimateReadyTracker.NotifyEnemyUltimateReadyAtStandBy();
 
         BattleUIManager.I?.UpdateStatus(playerStatus, enemyStatus);
         if (turnOwner == PlayerType.Player)

@@ -27,12 +27,30 @@ public sealed class SoundEffectCatalogSO : ScriptableObject
     [SerializeField] private Entry paradiseHeavenState;
 
     [Header("Battle damage (companion to damage popup)")]
+    [SerializeField] private Entry battleDamageZero;
     [SerializeField] private Entry battleDamageLow;
     [SerializeField] private Entry battleDamageMid;
     [SerializeField] private Entry battleDamageHigh;
 
     [Header("Battle notification banner")]
     [SerializeField] private Entry battleNotification;
+
+    [Header("Title")]
+    [SerializeField] private Entry titleEnter;
+
+    [Header("Main menu")]
+    [SerializeField] private Entry howToPlayUiConfirm;
+    [SerializeField] private Entry mainSettingsButton;
+
+    [Header("Buy / economy presentation")]
+    [SerializeField] private Entry buyStart;
+    [SerializeField] private Entry buyPopupReveal;
+    [SerializeField] private Entry buyOkaiageOpen;
+    [SerializeField] private Entry buyRouletteLoop;
+    [SerializeField] private Entry buyRouletteStop;
+    [SerializeField] private Entry buyAmountDisplay;
+    [SerializeField] private Entry buyRegister;
+    [SerializeField] private Entry buyReflect;
 
     private static SoundEffectCatalogSO _cached;
 
@@ -51,12 +69,16 @@ public sealed class SoundEffectCatalogSO : ScriptableObject
     public void PlayParadiseHeavenState() => PlayEntry(paradiseHeavenState, nameof(paradiseHeavenState));
 
     /// <summary>
-    /// 命中後の同伴 SE。0 は再生しない（「ピコッ」は <see cref="BattleProcessor"/> 側）。
+    /// 命中後の同伴 SE。0 は「ピコッ」、1 以上は段階別。
     /// <see cref="DamagePopupSfx.LowDamageMax"/> 以下 / 6〜(<see cref="DamagePopupSfx.HighDamageMin"/>-1) / 以上で段階切替。
     /// </summary>
     public void PlayBattleDamage(int finalDamage)
     {
-        if (finalDamage <= 0) return;
+        if (finalDamage <= 0)
+        {
+            PlayEntry(battleDamageZero, nameof(battleDamageZero));
+            return;
+        }
 
         if (finalDamage <= DamagePopupSfx.LowDamageMax)
             PlayEntry(battleDamageLow, nameof(battleDamageLow));
@@ -66,7 +88,39 @@ public sealed class SoundEffectCatalogSO : ScriptableObject
             PlayEntry(battleDamageMid, nameof(battleDamageMid));
     }
 
-    /// <summary>CardDisplayPanel notification banner SE (catalog default unless overridden).</summary>
+    public void PlayTitleEnter() => PlayEntry(titleEnter, nameof(titleEnter));
+    public void PlayHowToPlayUiConfirm() => PlayEntry(howToPlayUiConfirm, nameof(howToPlayUiConfirm));
+    public void PlayMainSettingsButton() => PlayEntry(mainSettingsButton, nameof(mainSettingsButton));
+
+    public void PlayBuyStart() => PlayEntry(buyStart, nameof(buyStart));
+    public void PlayBuyPopupReveal() => PlayEntry(buyPopupReveal, nameof(buyPopupReveal));
+    public void PlayBuyOkaiageOpen() => PlayEntry(buyOkaiageOpen, nameof(buyOkaiageOpen));
+    public void PlayBuyRouletteStop() => PlayEntry(buyRouletteStop, nameof(buyRouletteStop));
+    public void PlayBuyAmountDisplay() => PlayEntry(buyAmountDisplay, nameof(buyAmountDisplay));
+    public void PlayBuyRegister() => PlayEntry(buyRegister, nameof(buyRegister));
+
+    public void PlayBuyReflect()
+    {
+        if (buyReflect.clip != null)
+        {
+            PlayEntry(buyReflect, nameof(buyReflect));
+            return;
+        }
+
+        SoundEffectPlayer.I?.Play("Assets/SE/買うを跳ね返す.mp3");
+    }
+
+    public void StartBuyRouletteLoop()
+    {
+        if (buyRouletteLoop.clip == null)
+        {
+            Debug.LogWarning($"[SoundEffectCatalogSO] {nameof(buyRouletteLoop)}.clip が未設定です。");
+            return;
+        }
+
+        SoundEffectPlayer.I?.StartLoopingClip(buyRouletteLoop.clip);
+    }
+
     public void PlayBattleNotification(AudioClip overrideClip = null, float overrideVolumeScale = 0f)
     {
         if (overrideClip != null)

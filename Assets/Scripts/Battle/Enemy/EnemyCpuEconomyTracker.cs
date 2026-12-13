@@ -17,20 +17,39 @@ public sealed class EnemyCpuEconomyTracker
         _exchangeCooldown = 0;
     }
 
+    /// <summary>買う／売るの使用後クールダウンのみ 0 にする（デバッグ・検証用）。</summary>
+    public void ResetBuySellCooldowns()
+    {
+        _buyCooldown = 0;
+        _sellCooldown = 0;
+    }
+
     /// <summary>Decrement on the opponent's turn start. True means that action just became ready.</summary>
     public BattleEconomyCooldownReady OnEnemyTurnStart()
     {
+        bool buyReady = Tick(ref _buyCooldown);
+        bool sellReady = Tick(ref _sellCooldown);
+        bool exchangeReady = Tick(ref _exchangeCooldown);
+
+        var counters = BattleManager.I != null ? BattleManager.I.SummonTurnCounters : null;
+        EconomicActionRules.ApplyBuySellUnlockTurnReady(
+            counters, _buyCooldown, _sellCooldown, ref buyReady, ref sellReady);
+
         return new BattleEconomyCooldownReady
         {
-            Buy = Tick(ref _buyCooldown),
-            Sell = Tick(ref _sellCooldown),
-            Exchange = Tick(ref _exchangeCooldown),
+            Buy = buyReady,
+            Sell = sellReady,
+            Exchange = exchangeReady,
         };
     }
 
     public bool CanBuy => _buyCooldown <= 0;
     public bool CanSell => _sellCooldown <= 0;
     public bool CanExchange => _exchangeCooldown <= 0;
+
+    public int GetBuyCooldown() => _buyCooldown;
+
+    public int GetSellCooldown() => _sellCooldown;
 
     public void SetBuyCooldown() => _buyCooldown = ExchangeCooldownTurns;
 

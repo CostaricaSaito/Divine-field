@@ -8,6 +8,7 @@ public enum EnemyCpuPlanKind
     Reload,
     Exchange,
     Ultimate,
+    Buy,
     ArchMagic,
     Attack,
 }
@@ -27,6 +28,12 @@ public struct EnemyCpuAttackPlan
 /// <summary>Local CPU attack-phase decision: priority waterfall, then weighted-random normal actions.</summary>
 public static class EnemyCpuAttackPlanner
 {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    public static bool DebugForceNextCpuBuy { get; set; }
+#else
+    public static bool DebugForceNextCpuBuy => false;
+#endif
+
     private const int PriorityHpThreshold = 30;
     private const int PriorityMpThreshold = 10;
 
@@ -44,6 +51,11 @@ public static class EnemyCpuAttackPlanner
         HandRefillService refill)
     {
         if (hand == null || enemy == null) return EnemyCpuAttackPlan.Of(EnemyCpuPlanKind.None);
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (DebugForceNextCpuBuy && CanOfferDebugForcedCpuBuy())
+            return EnemyCpuAttackPlan.Of(EnemyCpuPlanKind.Buy);
+#endif
 
         if (PrayerFlow.IsPrayOnlyAttackMode(hand))
             return EnemyCpuAttackPlan.Of(EnemyCpuPlanKind.Prayer);
@@ -71,6 +83,9 @@ public static class EnemyCpuAttackPlanner
 
         if (CanCpuExchange(enemy) && EnemyCpuExchangePlanner.CanEmergencyExchange(enemy))
             return EnemyCpuAttackPlan.Of(EnemyCpuPlanKind.Exchange);
+
+        if (CanCpuBuy(enemy) && HasBuyableHandCards(BattleManager.I?.playerHand))
+            return EnemyCpuAttackPlan.Of(EnemyCpuPlanKind.Buy);
 
         if (UltimateReadyRules.IsAvailable(enemy)
             && !enemy.HasFreezeEffect()
@@ -160,6 +175,40 @@ public static class EnemyCpuAttackPlanner
         var bm = BattleManager.I;
         if (bm == null || bm.IsOnlineMatch) return false;
         return bm.EnemyCpuEconomy != null && bm.EnemyCpuEconomy.CanExchange;
+    }
+
+    private static bool CanCpuBuy(PlayerStatus enemy)
+    {
+        if (enemy == null || enemy.currentGP < 10) return false;
+        var bm = BattleManager.I;
+        if (bm == null || bm.IsOnlineMatch) return false;
+        return bm.EnemyCpuEconomy != null && bm.EnemyCpuEconomy.CanBuy;
+    }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    private static bool CanOfferDebugForcedCpuBuy()
+    {
+        var bm = BattleManager.I;
+        return bm != null && !bm.IsOnlineMatch && HasBuyableHandCards(bm.playerHand);
+    }
+
+    public static void ClearDebugForceNextCpuBuy()
+    {
+        DebugForceNextCpuBuy = false;
+    }
+#endif
+
+    private static bool HasBuyableHandCards(List<CardData> hand)
+    {
+        if (hand == null) return false;
+        for (int i = 0; i < hand.Count; i++)
+        {
+            var c = hand[i];
+            if (c == null || c.cardType == CardType.Disaster || c.cardType == CardType.Ultimate) continue;
+            return true;
+        }
+
+        return false;
     }
 
     private static List<CardData> BuildSingle(

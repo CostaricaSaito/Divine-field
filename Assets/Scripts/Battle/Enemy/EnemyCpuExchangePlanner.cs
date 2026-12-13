@@ -16,22 +16,34 @@ public static class EnemyCpuExchangePlanner
         return CanEventuallyRaiseHp(status);
     }
 
-    public static void ApplyEmergencyExchange(PlayerStatus status)
+    public static (int hp, int mp, int gp) ComputeEmergencyExchange(PlayerStatus status)
     {
-        if (status == null) return;
-        if (status.currentHP > TriggerHpMax) return;
+        if (status == null) return (0, 0, 0);
+        int hp = status.currentHP;
+        int mp = status.currentMP;
+        int gp = status.currentGP;
+        if (hp > TriggerHpMax)
+            return (hp, mp, gp);
 
         int guard = 0;
-        while (status.currentHP < TargetHp && guard++ < 500)
+        while (hp < TargetHp && guard++ < 500)
         {
-            if (TryRaiseHpByOne(status))
-                continue;
-            if (TryConvertGpToMp(status))
-                continue;
+            if (TryRaiseHpByOne(ref hp, ref mp, status.maxHP)) continue;
+            if (TryConvertGpToMp(ref gp, ref mp, status.maxMP)) continue;
             break;
         }
 
-        Debug.Log($"[EnemyCpuExchange] Emergency exchange done HP={status.currentHP} MP={status.currentMP} GP={status.currentGP}");
+        return (hp, mp, gp);
+    }
+
+    public static void ApplyEmergencyExchange(PlayerStatus status)
+    {
+        if (status == null) return;
+        var (hp, mp, gp) = ComputeEmergencyExchange(status);
+        status.currentHP = hp;
+        status.currentMP = mp;
+        status.currentGP = gp;
+        Debug.Log($"[EnemyCpuExchange] Emergency exchange done HP={hp} MP={mp} GP={gp}");
     }
 
     private static bool CanEventuallyRaiseHp(PlayerStatus status)
@@ -42,22 +54,22 @@ public static class EnemyCpuExchangePlanner
         return false;
     }
 
-    private static bool TryRaiseHpByOne(PlayerStatus status)
+    private static bool TryRaiseHpByOne(ref int hp, ref int mp, int maxHp)
     {
-        if (status.currentHP >= TargetHp) return false;
-        if (status.currentMP <= 0) return false;
-        if (status.currentHP >= status.maxHP) return false;
-        status.currentHP++;
-        status.currentMP--;
+        if (hp >= TargetHp) return false;
+        if (mp <= 0) return false;
+        if (hp >= maxHp) return false;
+        hp++;
+        mp--;
         return true;
     }
 
-    private static bool TryConvertGpToMp(PlayerStatus status)
+    private static bool TryConvertGpToMp(ref int gp, ref int mp, int maxMp)
     {
-        if (status.currentGP <= 0) return false;
-        if (status.currentMP >= status.maxMP) return false;
-        status.currentGP--;
-        status.currentMP++;
+        if (gp <= 0) return false;
+        if (mp >= maxMp) return false;
+        gp--;
+        mp++;
         return true;
     }
 }

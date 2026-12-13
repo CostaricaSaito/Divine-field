@@ -29,7 +29,6 @@ public interface IBattleBootstrapHost
     CardSequenceManager CardSequenceManager { get; }
     CardStatsDisplay CardStatsDisplay { get; }
     MagicPoolManager MagicPoolManager { get; }
-    CardPurchaseAnimation CardPurchaseAnimation { get; }
     CardSellAnimation CardSellAnimation { get; }
     ExchangeFeature ExchangeFeature { get; }
     SummonSkillButton SummonSkillButton { get; }

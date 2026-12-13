@@ -3389,6 +3389,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   settingsPrefabResourcePath: Prefab/Settings
   settingsParent: {fileID: 0}
+  playMainSettingsButtonSe: 1
+  keepCinemascopeAboveOpenPanel: 1
 --- !u!114 &8827364519283746502
 MonoBehaviour:
   m_ObjectHideFlags: 0

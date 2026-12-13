@@ -49,7 +49,7 @@ public static class BlockingNullifyFlow
 
         if (enemyBlockingDefenseCard != null && !defenseCardAlreadyConsumed)
         {
-            handRefill?.RecordEnemyUse(enemyBlockingDefenseCard);
+            handRefill?.CommitEnemyHandCardUse(enemyBlockingDefenseCard, battleManager.cpuHand);
             battleProcessor.UseCard(enemyBlockingDefenseCard, battleManager.cpuHand);
         }
 

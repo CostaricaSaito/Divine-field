@@ -181,8 +181,8 @@ public class EnemyAI
             else
             {
                 MagicPoolManager.I?.TryUseMagicCard(card, cpuHand, 10, null, PlayerType.Enemy);
+                handRefill?.CommitEnemyHandCardUse(card, cpuHand);
                 battleProcessor.UseCard(card, cpuHand);
-                handRefill?.RecordEnemyUse(card);
                 Debug.Log($"[EnemyAI] 手札魔法をプール登録: {card.cardName}");
             }
         }
@@ -196,8 +196,8 @@ public class EnemyAI
                 || HammadnessRules.IsHammadnessCard(card))
                 continue;
 
+            handRefill?.CommitEnemyHandCardUse(card, cpuHand);
             battleProcessor.UseCard(card, cpuHand);
-            handRefill?.RecordEnemyUse(card);
         }
     }
 
@@ -236,12 +236,39 @@ public class EnemyAI
         if (plan.Kind == EnemyCpuPlanKind.Exchange)
         {
             Debug.Log("[EnemyAI] 両替（優先）");
-            EnemyCpuExchangePlanner.ApplyEmergencyExchange(enemyStatus);
+            int beforeHP = enemyStatus.currentHP;
+            int beforeMP = enemyStatus.currentMP;
+            int beforeGP = enemyStatus.currentGP;
+            var (afterHP, afterMP, afterGP) = EnemyCpuExchangePlanner.ComputeEmergencyExchange(enemyStatus);
+
+            await ExchangeConfirmPresentation.PlayAsync(
+                Side.Enemy,
+                beforeHP, beforeMP, beforeGP,
+                afterHP, afterMP, afterGP,
+                enemyStatus,
+                CancellationToken.None);
+
             BattleManager.I?.EnemyCpuEconomy?.SetExchangeCooldown();
             BattleUIManager.I?.UpdateStatus(BattleManager.I?.GetPlayerStatus(), enemyStatus);
             BattleManager.I?.SetGameState(GameState.CombatResolvePhase);
             LastAttackSelection = null;
             return null;
+        }
+
+        if (plan.Kind == EnemyCpuPlanKind.Buy)
+        {
+            Debug.Log("[EnemyAI] 購入（優先）");
+            var buyDummy = await BattleManager.I?.BuyFeatureInternal?.TryStartCpuBuyAsync();
+            if (buyDummy != null)
+            {
+                LastAttackSelection = null;
+                return buyDummy;
+            }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            EnemyCpuAttackPlanner.ClearDebugForceNextCpuBuy();
+#endif
+            plan = EnemyCpuAttackPlanner.PlanNormal(cpuHand, enemyStatus, playerStatus, handRefill);
         }
 
         if (plan.Kind == EnemyCpuPlanKind.Ultimate)

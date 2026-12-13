@@ -1103,6 +1103,8 @@ MonoBehaviour:
   hpValueText: {fileID: 8563960047112784041}
   mpValueText: {fileID: 1507719740230522224}
   gpValueText: {fileID: 7244822552819332747}
+  messageTitleText: {fileID: 2083527377317529981}
+  messageBodyText: {fileID: 2758137423677773452}
   closeProgressSlider: {fileID: 5041044499676031605}
   progress1: {fileID: 2828706465802847991}
   progress2: {fileID: 8048093905634388397}
@@ -1173,7 +1175,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u4E21\u66FF\u5B8C\u4E86"
+  m_text: "\u4E21\u66FF\u4E2D"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 44ca7a785a044104499727f4790cbd83, type: 2}
   m_sharedMaterial: {fileID: 2570324923874611504, guid: 44ca7a785a044104499727f4790cbd83, type: 2}
@@ -1206,7 +1208,7 @@ MonoBehaviour:
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
-  m_fontStyle: 0
+  m_fontStyle: 2
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 512
   m_textAlignment: 65535
@@ -2001,7 +2003,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: EXCHANGE COMPLETED
+  m_text: EXCHANGE IN PROGRESS
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 44ca7a785a044104499727f4790cbd83, type: 2}
   m_sharedMaterial: {fileID: 2570324923874611504, guid: 44ca7a785a044104499727f4790cbd83, type: 2}

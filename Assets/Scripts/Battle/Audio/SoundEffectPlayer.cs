@@ -103,8 +103,19 @@ public class SoundEffectPlayer : MonoBehaviour
         // キャッシュから検索
         if (clipCache.TryGetValue(addressKey, out AudioClip cachedClip))
         {
-            seSource.PlayOneShot(cachedClip, oneShotVolume);
-            return;
+            if (cachedClip == null)
+            {
+                clipCache.Remove(addressKey);
+            }
+            else if (seSource != null)
+            {
+                seSource.PlayOneShot(cachedClip, oneShotVolume);
+                return;
+            }
+            else
+            {
+                return;
+            }
         }
 
         // 非同期読み込み
@@ -152,6 +163,12 @@ public class SoundEffectPlayer : MonoBehaviour
             return;
         }
         float oneShotVolume = _oneShotVolumeScale * Mathf.Max(0f, volumeMultiplier);
+        if (seSource == null)
+        {
+            Debug.LogWarning("[SoundEffectPlayer] AudioSource が未初期化です");
+            return;
+        }
+
         seSource.PlayOneShot(clip, oneShotVolume);
     }
 
@@ -217,6 +234,17 @@ public class SoundEffectPlayer : MonoBehaviour
         if (loopSeSource == null) return;
         loopSeSource.Stop();
         loopSeSource.clip = null;
+    }
+
+    /// <summary><see cref="SoundEffectCatalogSO"/> 等、直参照のループ SE 用。</summary>
+    public void StartLoopingClip(AudioClip clip)
+    {
+        if (clip == null || loopSeSource == null) return;
+        loopSeSource.Stop();
+        loopSeSource.clip = clip;
+        loopSeSource.loop = true;
+        loopSeSource.volume = GameSettings.SeVolume;
+        loopSeSource.Play();
     }
 
     /// <summary>ループや上書き向け：再生を止めてから <paramref name="clip"/> を再生。</summary>

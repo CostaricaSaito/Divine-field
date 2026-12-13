@@ -17,7 +17,10 @@ public partial class HandRefillService : MonoBehaviour
     private struct BackSlot { public int index; public CardUI ui; public CardData usedCard; }
     private readonly List<BackSlot> _playerBackSlotsThisTurn = new();
 
-    // 敵の使用済みカードを記録（プレイヤーと同様に置き換えのため）
+    // 敵：使用直後に差し替えたがターンエンド表向け待ち相当のインスタンス ID
+    private readonly HashSet<int> _enemyPendingRevealInstanceIds = new();
+
+    // 敵の使用済みカードを記録（二重記録防止・旧参照向け）
     private readonly List<CardData> _enemyUsedCardsThisTurn = new();
 
     /// <summary>同一ターン内に NPC が既に使用した手札か（cardUI が無い敵手札向け）。</summary>
@@ -25,6 +28,8 @@ public partial class HandRefillService : MonoBehaviour
     {
         if (card == null) return false;
         int id = card.GetInstanceID();
+        if (_enemyPendingRevealInstanceIds.Contains(id))
+            return true;
         for (int i = 0; i < _enemyUsedCardsThisTurn.Count; i++)
         {
             var c = _enemyUsedCardsThisTurn[i];
@@ -45,7 +50,33 @@ public partial class HandRefillService : MonoBehaviour
             if (used != null && used.GetInstanceID() == id)
                 return true;
         }
+
+        return IsPlayerSlotIndexPendingReveal(FindPlayerHandIndex(card));
+    }
+
+    /// <summary>ターンエンド表向け待ちのプレイヤー手札スロット（UI インデックス）。</summary>
+    public bool IsPlayerSlotIndexPendingReveal(int handIndex)
+    {
+        if (handIndex < 0) return false;
+        for (int i = 0; i < _playerBackSlotsThisTurn.Count; i++)
+        {
+            if (_playerBackSlotsThisTurn[i].index == handIndex)
+                return true;
+        }
+
         return false;
+    }
+
+    private int FindPlayerHandIndex(CardData card)
+    {
+        if (card == null || BattleManager.I?.playerHand == null) return -1;
+        var hand = BattleManager.I.playerHand;
+        for (int i = 0; i < hand.Count; i++)
+        {
+            if (hand[i] == card) return i;
+        }
+
+        return -1;
     }
 
     // ---- 設定（インスペクターから、または手動） ----
@@ -63,49 +94,78 @@ public partial class HandRefillService : MonoBehaviour
         // 初期化チェックはこのまま
     }
 
-    // 攻撃/回復などで使ったカードのスロット位置を記録（既存のUIを再利用）
-    public void RecordPlayerUseSlot(int siblingIndex)
+    /// <summary>
+    /// プレイヤー手札使用の単一入口：裏向き化と同時に次カードへ差し替え（表向けはターンエンド）。
+    /// </summary>
+    public void CommitPlayerHandCardUse(CardData usedCard, List<CardData> playerHand)
     {
-        if (siblingIndex < 0 || handPanel == null)
+        if (usedCard == null || playerHand == null) return;
+
+        int siblingIndex = usedCard.cardUI != null
+            ? usedCard.cardUI.transform.GetSiblingIndex()
+            : playerHand.IndexOf(usedCard);
+        if (siblingIndex < 0)
         {
-            Debug.LogWarning($"[HandRefillService] RecordPlayerUseSlot: 無効なパラメータ (siblingIndex: {siblingIndex}, handPanel: {handPanel != null})");
+            Debug.LogWarning($"[HandRefillService] CommitPlayerHandCardUse: slot not found ({usedCard.cardName})");
             return;
         }
 
-        // 既存のUIオブジェクトを取得
-        var existingUI = handPanel.GetChild(siblingIndex)?.GetComponent<CardUI>();
-        if (existingUI != null)
-        {
-            // 使用済みカードを取得（Setupを呼ぶ前に取得する必要がある）
-            CardData usedCard = existingUI.GetCardData();
-            
-            if (usedCard == null)
-            {
-                Debug.LogWarning($"[HandRefillService] RecordPlayerUseSlot: スロット {siblingIndex} のカードデータがnullです（既に使用済みの可能性があります）");
-                return;
-            }
-            
-            Debug.Log($"[HandRefillService] RecordPlayerUseSlot: カード記録 - {usedCard.cardName} (スロット: {siblingIndex})");
-            
-            // 既存のUIを裏向きにする
-            existingUI.Setup(null, cardBackSprite, playerHandRareBackPresentation: false);
-            existingUI.button.interactable = false;
-            _playerBackSlotsThisTurn.Add(new BackSlot { index = siblingIndex, ui = existingUI, usedCard = usedCard });
-
-            if (!HandSortCoordinator.IsBatchSuppressActive)
-                HandSortCoordinator.I?.ScheduleSortAfterFaceDownUse();
-        }
-        else
-        {
-            Debug.LogWarning($"[HandRefillService] スロット {siblingIndex} のUIが見つかりません");
-        }
+        CommitPlayerHandCardUseAtSlot(siblingIndex, usedCard, playerHand);
     }
 
-    // 敵のカード使用を記録（使用済みカードを記録）
-    /// <remarks>同一ターン・同一インスタンスの二重記録を防ぐ（通常攻撃後の介入で同じ防御カードを再度使う場合など）。</remarks>
-    public void RecordEnemyUse(CardData usedCard)
+    /// <summary>レガシー互換。<see cref="CommitPlayerHandCardUse"/> を推奨。</summary>
+    public void RecordPlayerUseSlot(int siblingIndex)
     {
-        if (usedCard == null) return;
+        if (siblingIndex < 0 || handPanel == null) return;
+        var existingUI = handPanel.GetChild(siblingIndex)?.GetComponent<CardUI>();
+        var usedCard = existingUI?.GetCardData();
+        var hand = BattleManager.I?.playerHand;
+        if (usedCard != null && hand != null)
+            CommitPlayerHandCardUseAtSlot(siblingIndex, usedCard, hand);
+    }
+
+    private void CommitPlayerHandCardUseAtSlot(int siblingIndex, CardData usedCard, List<CardData> playerHand)
+    {
+        if (usedCard == null || playerHand == null) return;
+
+        for (int i = 0; i < _playerBackSlotsThisTurn.Count; i++)
+        {
+            if (_playerBackSlotsThisTurn[i].index == siblingIndex)
+            {
+                Debug.LogWarning($"[HandRefillService] CommitPlayerHandCardUse: slot {siblingIndex} already committed");
+                return;
+            }
+        }
+
+        CardUI existingUI = usedCard.cardUI;
+        if (existingUI == null && handPanel != null && siblingIndex < handPanel.childCount)
+            existingUI = handPanel.GetChild(siblingIndex)?.GetComponent<CardUI>();
+
+        if (existingUI == null)
+        {
+            Debug.LogWarning($"[HandRefillService] CommitPlayerHandCardUse: UI missing (slot {siblingIndex})");
+            return;
+        }
+
+        if (!TryReplacePlayerHandSlotImmediate(siblingIndex, usedCard, existingUI, playerHand, out var newCard))
+            return;
+
+        _playerBackSlotsThisTurn.Add(new BackSlot
+        {
+            index = siblingIndex,
+            ui = existingUI,
+            usedCard = usedCard,
+        });
+
+        if (!HandSortCoordinator.IsBatchSuppressActive)
+            HandSortCoordinator.I?.ScheduleSortAfterFaceDownUse();
+    }
+
+    /// <summary>敵手札使用：データ差し替えを使用確定時に行う（UI なし）。</summary>
+    public void CommitEnemyHandCardUse(CardData usedCard, List<CardData> enemyHand)
+    {
+        if (usedCard == null || enemyHand == null) return;
+
         int id = usedCard.GetInstanceID();
         for (int i = 0; i < _enemyUsedCardsThisTurn.Count; i++)
         {
@@ -113,7 +173,33 @@ public partial class HandRefillService : MonoBehaviour
             if (c != null && c.GetInstanceID() == id)
                 return;
         }
+
+        int index = enemyHand.IndexOf(usedCard);
+        if (index < 0)
+        {
+            Debug.LogWarning($"[HandRefillService] CommitEnemyHandCardUse: card not in hand ({usedCard.cardName})");
+            return;
+        }
+
+        var newCard = DrawRandomCard(PlayerType.Enemy);
+        if (newCard == null)
+        {
+            Debug.LogWarning($"[HandRefillService] CommitEnemyHandCardUse: draw failed ({usedCard.cardName})");
+            return;
+        }
+
+        enemyHand[index] = newCard;
         _enemyUsedCardsThisTurn.Add(usedCard);
+        _enemyPendingRevealInstanceIds.Add(newCard.GetInstanceID());
+        Debug.Log($"[HandRefillService] 敵手札使用+即補充: {usedCard.cardName} → {newCard.cardName} (index={index})");
+    }
+
+    /// <summary>レガシー互換。<see cref="CommitEnemyHandCardUse"/> を推奨。</summary>
+    public void RecordEnemyUse(CardData usedCard)
+    {
+        var hand = BattleManager.I?.cpuHand;
+        if (hand != null)
+            CommitEnemyHandCardUse(usedCard, hand);
     }
 
     /// <summary>
@@ -136,14 +222,16 @@ public partial class HandRefillService : MonoBehaviour
             for (int i = 0; i < _playerBackSlotsThisTurn.Count; i++)
             {
                 var slot = _playerBackSlotsThisTurn[i];
-                if (slot.usedCard == null || slot.usedCard.GetInstanceID() != source.GetInstanceID())
+                bool slotMatchesSource = slot.usedCard != null
+                                         && slot.usedCard.GetInstanceID() == source.GetInstanceID();
+                bool handMatchesSource = slot.index >= 0
+                                         && slot.index < playerHand.Count
+                                         && playerHand[slot.index] == source;
+                if (!slotMatchesSource && !handMatchesSource)
                     continue;
 
-                await ReplacePlayerBackSlotAsync(slot, playerHand, ct, revealImmediately: true);
+                await InterventionReplacePendingBackSlotAsync(slot, source, playerHand, ct);
                 _playerBackSlotsThisTurn.RemoveAt(i);
-                if (playerHand.Contains(source))
-                    playerHand.Remove(source);
-                DestroyCardDataInstance(source);
                 return;
             }
 
@@ -159,7 +247,9 @@ public partial class HandRefillService : MonoBehaviour
         {
             if (enemyHand == null || !enemyHand.Contains(source)) return;
 
-            _enemyUsedCardsThisTurn.RemoveAll(c => c != null && c.GetInstanceID() == source.GetInstanceID());
+            int sourceId = source.GetInstanceID();
+            _enemyUsedCardsThisTurn.RemoveAll(c => c != null && c.GetInstanceID() == sourceId);
+            _enemyPendingRevealInstanceIds.Remove(sourceId);
 
             int idx = enemyHand.IndexOf(source);
             if (idx >= 0)
@@ -168,6 +258,7 @@ public partial class HandRefillService : MonoBehaviour
                 if (newCard != null)
                 {
                     enemyHand[idx] = newCard;
+                    _enemyPendingRevealInstanceIds.Add(newCard.GetInstanceID());
                     Debug.Log($"[HandRefillService] 介入: 敵手札置換 {source.cardName} → {newCard.cardName} (index={idx})");
                 }
                 else
@@ -221,6 +312,89 @@ public partial class HandRefillService : MonoBehaviour
         }
     }
 
+    private bool TryReplacePlayerHandSlotImmediate(
+        int handIndex,
+        CardData usedCard,
+        CardUI ui,
+        List<CardData> playerHand,
+        out CardData newCard)
+    {
+        newCard = null;
+        if (ui == null || playerHand == null || usedCard == null) return false;
+
+        newCard = DrawRandomCard(PlayerType.Player);
+        if (newCard == null)
+        {
+            Debug.LogWarning("[HandRefillService] 即補充: カードの取得に失敗しました");
+            ui.gameObject.SetActive(false);
+            return false;
+        }
+
+        int index = handIndex;
+        if (index < 0 || index >= playerHand.Count || playerHand[index] != usedCard)
+        {
+            index = playerHand.IndexOf(usedCard);
+            if (index < 0)
+            {
+                Debug.LogError($"[HandRefillService] 即補充: 使用カードが手札にありません ({usedCard.cardName})");
+                return false;
+            }
+        }
+
+        playerHand[index] = newCard;
+        newCard.cardUI = ui;
+        ui.Setup(newCard, cardBackSprite, playerHandRareBackPresentation: true);
+        if (ui.GetCardData() != newCard)
+            ui.Setup(newCard, cardBackSprite, playerHandRareBackPresentation: true);
+        if (ui.button != null)
+            ui.button.interactable = false;
+
+        Debug.Log(
+            $"[HandRefillService] 手札使用+即補充: {usedCard.cardName} → {newCard.cardName} (index={index})");
+        return true;
+    }
+
+    private async Task InterventionReplacePendingBackSlotAsync(
+        BackSlot slot,
+        CardData source,
+        List<CardData> playerHand,
+        CancellationToken ct)
+    {
+        if (slot.ui == null || playerHand == null || source == null) return;
+
+        int index = slot.index;
+        if (index < 0 || index >= playerHand.Count || playerHand[index] != source)
+            index = playerHand.IndexOf(source);
+
+        if (index >= 0 && playerHand[index] == source)
+            playerHand.RemoveAt(index);
+
+        DestroyCardDataInstance(source);
+        if (slot.usedCard != null && slot.usedCard != source)
+            DestroyCardDataInstance(slot.usedCard);
+
+        var newCard = DrawRandomCard(PlayerType.Player);
+        if (newCard == null)
+        {
+            Debug.LogWarning("[HandRefillService] 介入: 裏向きスロットの置換ドロー失敗");
+            slot.ui.gameObject.SetActive(false);
+            return;
+        }
+
+        if (index >= 0 && index <= playerHand.Count)
+            playerHand.Insert(index, newCard);
+        else
+            playerHand.Add(newCard);
+
+        newCard.cardUI = slot.ui;
+        slot.ui.Setup(newCard, cardBackSprite, playerHandRareBackPresentation: true);
+        if (slot.ui.button != null)
+            slot.ui.button.interactable = false;
+
+        var batch = new HandRevealBatchContext();
+        await HandRevealPresentation.RevealCardAsync(newCard, slot.ui, batch, ct);
+    }
+
     private async Task ReplacePlayerBackSlotAsync(
         BackSlot slot,
         List<CardData> playerHand,
@@ -228,44 +402,26 @@ public partial class HandRefillService : MonoBehaviour
         bool revealImmediately = false)
     {
         if (ct.IsCancellationRequested) return;
-
         if (slot.ui == null) return;
 
-        var newCard = DrawRandomCard(PlayerType.Player);
-        if (newCard == null)
+        CardData existing = null;
+        if (slot.index >= 0 && slot.index < playerHand.Count)
+            existing = playerHand[slot.index];
+
+        if (existing != null && slot.ui.GetCardData() == existing)
         {
-            Debug.LogWarning("[HandRefillService] カードの取得に失敗しました（裏向きスロット）");
-            slot.ui.gameObject.SetActive(false);
+            if (revealImmediately)
+            {
+                var batch = new HandRevealBatchContext();
+                await HandRevealPresentation.RevealCardAsync(existing, slot.ui, batch, ct);
+            }
+
             return;
         }
 
-        if (slot.usedCard != null && playerHand != null)
-        {
-            int index = playerHand.IndexOf(slot.usedCard);
-            if (index >= 0)
-            {
-                playerHand[index] = newCard;
-                Debug.Log($"[HandRefillService] 使用済みカードを新しいカードで置き換え: {slot.usedCard?.cardName ?? "null"} → {newCard?.cardName ?? "null"} (インデックス: {index})");
-            }
-            else
-            {
-                Debug.LogError($"[HandRefillService] 使用済みカードが見つかりません: {slot.usedCard?.cardName ?? "null"} (手札枚数: {playerHand.Count})");
-            }
-        }
-        else
-        {
-            Debug.LogError($"[HandRefillService] 使用済みカードが記録されていません (手札枚数: {playerHand?.Count ?? 0})");
-        }
-
-        newCard.cardUI = slot.ui;
-        slot.ui.Setup(newCard, cardBackSprite, playerHandRareBackPresentation: true);
-        if (slot.ui.GetCardData() != newCard)
-        {
-            Debug.LogWarning("[HandRefillService] CardUIのcardDataが新しいカードと一致しません。再設定します。");
-            slot.ui.Setup(newCard, cardBackSprite, playerHandRareBackPresentation: true);
-        }
-
-        slot.ui.button.interactable = false;
+        var usedForIndex = slot.usedCard ?? existing;
+        if (!TryReplacePlayerHandSlotImmediate(slot.index, usedForIndex, slot.ui, playerHand, out var newCard))
+            return;
 
         if (revealImmediately)
         {
@@ -274,55 +430,16 @@ public partial class HandRefillService : MonoBehaviour
         }
     }
 
-    // TurnEnd：裏向きスロットを新カードに置き換え（1枚ずつ順次処理）、敵も使用済みカードを新しいカードで置き換え
+    // TurnEnd：使用時に差し替え済み。プレイヤーは表向け待ちスロットをクリアするのみ。
     public async Task RefillAtTurnEndAsync(List<CardData> playerHand, List<CardData> enemyHand, CancellationToken ct)
     {
-        // プレイヤー：裏向きスロットを新カードに置き換え
-        for (int i = 0; i < _playerBackSlotsThisTurn.Count; i++)
-        {
-            if (ct.IsCancellationRequested) return;
+        if (ct.IsCancellationRequested) return;
 
-            var slot = _playerBackSlotsThisTurn[i];
-            await ReplacePlayerBackSlotAsync(slot, playerHand, ct);
-        }
         _playerBackSlotsThisTurn.Clear();
-
-        // 敵：通常のカード使用時は手札枚数は変動しない
-        // 使用済みカードを新しいカードで置き換える（削除も追加もしない）
-        for (int i = 0; i < _enemyUsedCardsThisTurn.Count; i++)
-        {
-            if (ct.IsCancellationRequested) return;
-
-            var usedCard = _enemyUsedCardsThisTurn[i];
-            if (usedCard == null) continue;
-
-            var newCard = DrawRandomCard(PlayerType.Enemy);
-            if (newCard == null)
-            {
-                Debug.LogWarning($"[HandRefillService] 敵のカード取得に失敗しました (使用済みカード: {usedCard?.cardName ?? "null"})");
-                continue;
-            }
-
-            if (enemyHand != null)
-            {
-                int index = enemyHand.IndexOf(usedCard);
-                if (index >= 0)
-                {
-                    // 使用済みカードを新しいカードで置き換え（手札枚数は変わらない）
-                    enemyHand[index] = newCard;
-                    Debug.Log($"[HandRefillService] 敵の使用済みカードを新しいカードで置き換え: {usedCard?.cardName ?? "null"} → {newCard?.cardName ?? "null"} (インデックス: {index})");
-                }
-                else
-                {
-                    // 既に先の処理で置換済み、または重複記録の残り（敵は同一防御を複数回参照しうる）
-                    Debug.LogWarning(
-                        $"[HandRefillService] 敵の使用済みカードが手札にありません（スキップ）: {usedCard?.cardName ?? "null"} (手札枚数: {enemyHand.Count})");
-                }
-            }
-
-            await Task.Delay(50, ct); // 短い間隔のエフェクト
-        }
         _enemyUsedCardsThisTurn.Clear();
+        _enemyPendingRevealInstanceIds.Clear();
+
+        await Task.CompletedTask;
     }
 
     // CardDealer からカードを1枚取得（オンライン同期のためどちらの手札向けかを指定）
@@ -451,7 +568,8 @@ public partial class HandRefillService : MonoBehaviour
     public IReadOnlyList<HandReloadSlotWork> BeginHandReloadReplaceAllFaceDown(
         IReadOnlyList<CardData> oldCards,
         List<CardData> playerHand,
-        PlayerType drawForSide = PlayerType.Player)
+        PlayerType drawForSide = PlayerType.Player,
+        bool massSwapPremiumBackPreview = false)
     {
         var result = new List<HandReloadSlotWork>();
         if (oldCards == null || playerHand == null) return result;
@@ -477,7 +595,11 @@ public partial class HandRefillService : MonoBehaviour
 
             if (ui != null)
             {
-                ui.Setup(newC, cardBackSprite, playerHandRareBackPresentation: true);
+                ui.Setup(
+                    newC,
+                    cardBackSprite,
+                    playerHandRareBackPresentation: true,
+                    premiumHandBackRainbowEvenWhenDisadvantaged: massSwapPremiumBackPreview);
                 if (ui.button != null) ui.button.interactable = false;
             }
 
@@ -559,6 +681,7 @@ public partial class HandRefillService : MonoBehaviour
     {
         _playerBackSlotsThisTurn.Clear();
         _enemyUsedCardsThisTurn.Clear();
+        _enemyPendingRevealInstanceIds.Clear();
 
         BattleUIManager.I?.SetHandClickable(false);
 
@@ -599,7 +722,11 @@ public partial class HandRefillService : MonoBehaviour
 
                 if (ui != null)
                 {
-                    ui.Setup(newPlayer, cardBackSprite, playerHandRareBackPresentation: true);
+                    ui.Setup(
+                        newPlayer,
+                        cardBackSprite,
+                        playerHandRareBackPresentation: true,
+                        premiumHandBackRainbowEvenWhenDisadvantaged: true);
                     if (ui.button != null) ui.button.interactable = false;
                     revealUIs.Add(ui);
                     CardDealAudio.Play(newPlayer, true);
@@ -677,6 +804,7 @@ public partial class HandRefillService : MonoBehaviour
     {
         _playerBackSlotsThisTurn.Clear();
         _enemyUsedCardsThisTurn.Clear();
+        _enemyPendingRevealInstanceIds.Clear();
 
         BattleUIManager.I?.SetHandClickable(false);
 
@@ -916,7 +1044,8 @@ public partial class HandRefillService : MonoBehaviour
         var sortSuppress = HandSortCoordinator.PushBatchSuppress();
         try
         {
-            var work = BeginHandReloadReplaceAllFaceDown(targets, playerHand, PlayerType.Player);
+            var work = BeginHandReloadReplaceAllFaceDown(
+                targets, playerHand, PlayerType.Player, massSwapPremiumBackPreview: true);
             if (work == null || work.Count == 0) return;
 
             RemovePlayerBackSlotsAtHandIndices(work);
@@ -971,6 +1100,7 @@ public partial class HandRefillService : MonoBehaviour
             int oldId = old.GetInstanceID();
             enemyHand[i] = neu;
             _enemyUsedCardsThisTurn.RemoveAll(c => c != null && c.GetInstanceID() == oldId);
+            _enemyPendingRevealInstanceIds.Remove(oldId);
             DestroyCardDataInstance(old);
             replaced++;
         }
@@ -1009,7 +1139,10 @@ public partial class HandRefillService : MonoBehaviour
         if (isPlayerHand)
             _playerBackSlotsThisTurn.Clear();
         else
+        {
             _enemyUsedCardsThisTurn.Clear();
+            _enemyPendingRevealInstanceIds.Clear();
+        }
 
         BattleUIManager.I?.SetHandClickable(false);
 

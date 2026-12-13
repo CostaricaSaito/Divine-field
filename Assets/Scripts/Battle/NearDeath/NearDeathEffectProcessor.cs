@@ -91,17 +91,10 @@ public static class NearDeathEffectProcessor
         if (card.cardUI != null && card.cardUI.IsFaceDown()) return;
 
         if (ownerSide == PlayerType.Player)
-        {
-            int slot = NearDeathCardRules.GetHandSlotIndex(card);
-            if (slot >= 0)
-                handRefill?.RecordPlayerUseSlot(slot);
-            battleProcessor.UseCard(card, hand);
-        }
+            handRefill?.CommitPlayerHandCardUse(card, hand);
         else
-        {
-            handRefill?.RecordEnemyUse(card);
-            battleProcessor.UseCard(card, hand);
-        }
+            handRefill?.CommitEnemyHandCardUse(card, hand);
+        battleProcessor.UseCard(card, hand);
 
         Debug.Log($"[NearDeathEffectProcessor] Synced near-death consumption: {cardName} ({ownerSide})");
     }
