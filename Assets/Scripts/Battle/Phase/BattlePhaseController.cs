@@ -352,7 +352,14 @@ public sealed class BattlePhaseController
         finally
         {
             if (sellFlowFromPendingConfirm && !reachedDefenseConfirm && _host.SellFeature != null)
-                _host.SellFeature.ForceEndSellProcessingState();
+            {
+                bool playerChoosingDefense = _host.CurrentState == GameState.DefensePhase
+                    && _host.Defender == PlayerType.Player
+                    && _host.CurrentAttackCard != null
+                    && _host.CurrentAttackCard.cardName == EconomicActionNames.Sell;
+                if (!playerChoosingDefense)
+                    _host.SellFeature.ForceEndSellProcessingState();
+            }
         }
     }
 
@@ -391,7 +398,8 @@ public sealed class BattlePhaseController
                     return;
                 }
 
-                await _host.BuyFeature.ProcessEconomicActionAsync();
+                await ProcessEconomicActionWithYurusuDisplayAsync(
+                    () => _host.BuyFeature.ProcessEconomicActionAsync());
                 _host.CurrentAttackCard = null;
                 _host.SelectedDefenseCard = null;
                 _host.UpdateTotalATKDEFDisplay();
@@ -404,7 +412,26 @@ public sealed class BattlePhaseController
             if (_host.CurrentAttackCard.cardName == EconomicActionNames.Sell)
             {
                 Debug.Log("[BattlePhaseController] 経済アクション（売却）の防御フェーズ処理");
-                await _host.SellFeature.ProcessEconomicActionAsync();
+                if (SellRules.IsFullReflectionSellDefense(_host.EnemyAI, _host.SelectedDefenseCard))
+                {
+                    if (_host.Defender == PlayerType.Enemy)
+                    {
+                        var defenseCards = _host.EnemyDefense?.GetDefenseCardsForCombat();
+                        if (defenseCards != null && defenseCards.Count > 0)
+                            await BattleUIManager.I?.ShowEnemyDefenseCardsPresentationSequenceAsync(defenseCards);
+                        await SellFullReflectionFlow.RunEnemyDefenseReflectAsync(_host.Manager, GetPhaseToken());
+                    }
+                    else
+                    {
+                        await SellFullReflectionFlow.RunPlayerDefenseReflectAsync(_host.Manager, GetPhaseToken());
+                    }
+
+                    _host.SelectedDefenseCard = null;
+                    return;
+                }
+
+                await ProcessEconomicActionWithYurusuDisplayAsync(
+                    () => _host.SellFeature.ProcessEconomicActionAsync());
                 _host.CurrentAttackCard = null;
                 _host.SelectedDefenseCard = null;
                 _host.UpdateTotalATKDEFDisplay();
@@ -422,7 +449,52 @@ public sealed class BattlePhaseController
         finally
         {
             if (sellFlow && _host.SellFeature != null)
-                _host.SellFeature.ForceEndSellProcessingState();
+            {
+                bool stillSell = _host.CurrentAttackCard != null
+                    && _host.CurrentAttackCard.cardName == EconomicActionNames.Sell;
+                if (!stillSell)
+                    _host.SellFeature.ForceEndSellProcessingState();
+            }
+        }
+    }
+
+    private bool IsEconomicDefensePass()
+    {
+        if (_host.CurrentAttackCard == null
+            || !EconomicActionNames.IsEconomicAttack(_host.CurrentAttackCard.cardName))
+        {
+            return false;
+        }
+
+        var defenseCards = _host.EnemyDefense?.GetDefenseCardsForCombat();
+        return defenseCards == null || defenseCards.Count == 0;
+    }
+
+    private async Task ProcessEconomicActionWithYurusuDisplayAsync(Func<Task> processAction)
+    {
+        if (processAction == null) return;
+
+        if (!IsEconomicDefensePass())
+        {
+            await processAction();
+            return;
+        }
+
+        if (_host.Defender == PlayerType.Enemy)
+        {
+            using (YurusuDisplayScope.ShowIf(true))
+                await processAction();
+            return;
+        }
+
+        BattleUIManager.I?.ShowYurusuDisplay();
+        try
+        {
+            await processAction();
+        }
+        finally
+        {
+            BattleUIManager.I?.HideYurusuButton();
         }
     }
 
@@ -435,6 +507,7 @@ public sealed class BattlePhaseController
             if (_host.CurrentState != GameState.CombatResolvePhase) return;
 
             _host.BuyFeature?.AbortUnresolvedBuyPresentation();
+            _host.SellFeature?.AbortUnresolvedSellPresentation();
             _host.ClearMagicalSwordEnemyAttackState();
             await _host.OnlineSync.RunResolveStateSyncAsync(phaseToken);
 

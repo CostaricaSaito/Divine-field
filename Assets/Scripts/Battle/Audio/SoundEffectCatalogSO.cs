@@ -51,6 +51,7 @@ public sealed class SoundEffectCatalogSO : ScriptableObject
     [SerializeField] private Entry buyAmountDisplay;
     [SerializeField] private Entry buyRegister;
     [SerializeField] private Entry buyReflect;
+    [SerializeField] private Entry sellConvenienceStore;
 
     private static SoundEffectCatalogSO _cached;
 
@@ -90,6 +91,9 @@ public sealed class SoundEffectCatalogSO : ScriptableObject
 
     public void PlayTitleEnter() => PlayEntry(titleEnter, nameof(titleEnter));
     public void PlayHowToPlayUiConfirm() => PlayEntry(howToPlayUiConfirm, nameof(howToPlayUiConfirm));
+
+    /// <summary>決定ボタンを押す3.mp3（howToPlayUiConfirm と同一クリップ）</summary>
+    public void PlayDecisionButton3() => PlayEntry(howToPlayUiConfirm, nameof(howToPlayUiConfirm));
     public void PlayMainSettingsButton() => PlayEntry(mainSettingsButton, nameof(mainSettingsButton));
 
     public void PlayBuyStart() => PlayEntry(buyStart, nameof(buyStart));
@@ -98,6 +102,17 @@ public sealed class SoundEffectCatalogSO : ScriptableObject
     public void PlayBuyRouletteStop() => PlayEntry(buyRouletteStop, nameof(buyRouletteStop));
     public void PlayBuyAmountDisplay() => PlayEntry(buyAmountDisplay, nameof(buyAmountDisplay));
     public void PlayBuyRegister() => PlayEntry(buyRegister, nameof(buyRegister));
+
+    public void PlaySellConvenienceStore()
+    {
+        if (sellConvenienceStore.clip != null)
+        {
+            PlayEntry(sellConvenienceStore, nameof(sellConvenienceStore));
+            return;
+        }
+
+        SoundEffectPlayer.I?.Play("Assets/SE/コンビニ.mp3");
+    }
 
     public void PlayBuyReflect()
     {

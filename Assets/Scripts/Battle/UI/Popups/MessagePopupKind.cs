@@ -29,4 +29,5 @@ public enum MessagePopupKind
     ThiefHoodStoleCard = 21,
     AntigravityHandRenew = 22,
     BuyReflected = 23,
+    SellReflected = 24,
 }

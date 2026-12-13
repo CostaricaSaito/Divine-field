@@ -100,6 +100,9 @@ public sealed class PlayerInputController
 
         if (_host.CurrentState == GameState.AttackPhase && _host.Attacker == PlayerType.Player)
         {
+            if (BattleManager.I != null && BattleManager.I.IsSellLockingBattleUi())
+                return;
+
             if (_host.SellFeature != null && _host.SellFeature.IsSellModeActive())
             {
                 _host.SellFeature.OnCardSelected(card);
@@ -132,6 +135,9 @@ public sealed class PlayerInputController
     {
         if (card == null) return;
         if (BattleManager.I != null && BattleManager.I.IsExchangeProcessActive())
+            return;
+        if (BattleManager.I != null && BattleManager.I.IsSellLockingBattleUi()
+            && !_host.IsPlayerDefenseInputActive())
             return;
 
         bool fromAttack = _host.CurrentState == GameState.AttackPhase && _host.Attacker == PlayerType.Player;
@@ -175,6 +181,10 @@ public sealed class PlayerInputController
     public void OnUseButtonPressed()
     {
         if (BattleManager.I != null && BattleManager.I.IsExchangeProcessActive())
+            return;
+
+        if (BattleManager.I != null && BattleManager.I.IsSellLockingBattleUi()
+            && !_host.IsPlayerDefenseInputActive())
             return;
 
         if (!_host.IsAdHocDefenseWaitActive()
@@ -427,13 +437,16 @@ public sealed class PlayerInputController
             && _host.CurrentAttackCard != null
             && EconomicActionNames.IsEconomicAttack(_host.CurrentAttackCard.cardName))
         {
-            bool buyFullReflection = _host.CurrentAttackCard.cardName == EconomicActionNames.Buy
+            bool economicFullReflection = (_host.CurrentAttackCard.cardName == EconomicActionNames.Buy
+                    || _host.CurrentAttackCard.cardName == EconomicActionNames.Sell)
                 && BuyRules.IsFullReflectionOnlySelection(selectedDefenseCards);
-            if (!buyFullReflection)
+            if (!economicFullReflection)
             {
                 string message = _host.CurrentAttackCard.cardName == EconomicActionNames.Buy
                     ? "購入には完全反射しか使えません"
-                    : "経済アクションは「許す」のみ有効です";
+                    : _host.CurrentAttackCard.cardName == EconomicActionNames.Sell
+                        ? "売却には完全反射しか使えません"
+                        : "経済アクションは「許す」のみ有効です";
                 BattleUIManager.I?.ShowInfoPopupOnCardPanel(
                     message, new Color(0.95f, 0.55f, 0.15f));
                 UnlockUseButton();

@@ -255,6 +255,22 @@ public class EnemyAI
             return null;
         }
 
+        if (plan.Kind == EnemyCpuPlanKind.Sell)
+        {
+            Debug.Log("[EnemyAI] 売却（デバッグ固定）");
+            var sellDummy = await BattleManager.I?.SellFeatureInternal?.TryStartCpuSellAsync();
+            if (sellDummy != null)
+            {
+                LastAttackSelection = null;
+                return sellDummy;
+            }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            EnemyCpuAttackPlanner.ClearDebugForceNextCpuSell();
+#endif
+            plan = EnemyCpuAttackPlanner.PlanNormal(cpuHand, enemyStatus, playerStatus, handRefill);
+        }
+
         if (plan.Kind == EnemyCpuPlanKind.Buy)
         {
             Debug.Log("[EnemyAI] 購入（優先）");

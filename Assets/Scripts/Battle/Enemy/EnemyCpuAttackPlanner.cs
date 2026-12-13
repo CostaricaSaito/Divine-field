@@ -9,6 +9,7 @@ public enum EnemyCpuPlanKind
     Exchange,
     Ultimate,
     Buy,
+    Sell,
     ArchMagic,
     Attack,
 }
@@ -30,8 +31,10 @@ public static class EnemyCpuAttackPlanner
 {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     public static bool DebugForceNextCpuBuy { get; set; }
+    public static bool DebugForceNextCpuSell { get; set; }
 #else
     public static bool DebugForceNextCpuBuy => false;
+    public static bool DebugForceNextCpuSell => false;
 #endif
 
     private const int PriorityHpThreshold = 30;
@@ -53,6 +56,8 @@ public static class EnemyCpuAttackPlanner
         if (hand == null || enemy == null) return EnemyCpuAttackPlan.Of(EnemyCpuPlanKind.None);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (DebugForceNextCpuSell && CanOfferDebugForcedCpuSell())
+            return EnemyCpuAttackPlan.Of(EnemyCpuPlanKind.Sell);
         if (DebugForceNextCpuBuy && CanOfferDebugForcedCpuBuy())
             return EnemyCpuAttackPlan.Of(EnemyCpuPlanKind.Buy);
 #endif
@@ -195,6 +200,30 @@ public static class EnemyCpuAttackPlanner
     public static void ClearDebugForceNextCpuBuy()
     {
         DebugForceNextCpuBuy = false;
+    }
+
+    private static bool CanOfferDebugForcedCpuSell()
+    {
+        var bm = BattleManager.I;
+        return bm != null && !bm.IsOnlineMatch && HasSellableHandCards(bm.cpuHand);
+    }
+
+    private static bool HasSellableHandCards(List<CardData> hand)
+    {
+        if (hand == null) return false;
+        for (int i = 0; i < hand.Count; i++)
+        {
+            var c = hand[i];
+            if (c == null || c.cardType == CardType.Disaster || c.cardType == CardType.Ultimate) continue;
+            return true;
+        }
+
+        return false;
+    }
+
+    public static void ClearDebugForceNextCpuSell()
+    {
+        DebugForceNextCpuSell = false;
     }
 #endif
 

@@ -38,16 +38,17 @@ public static class EnemyCpuDefensePlanner
         PlayerStatus enemyStatus)
     {
         if (incoming != null && incoming.Count > 0 && incoming[0] != null
-            && incoming[0].cardName == EconomicActionNames.Buy)
+            && (incoming[0].cardName == EconomicActionNames.Buy
+                || incoming[0].cardName == EconomicActionNames.Sell))
         {
             var buyReflect = FindFullReflection(cpuHand, incoming);
             if (buyReflect != null)
             {
-                Debug.Log($"[EnemyAI] Buy defense uses full reflection: {buyReflect.cardName}");
+                Debug.Log($"[EnemyAI] Economic defense uses full reflection: {buyReflect.cardName}");
                 return EnemyCpuDefensePick.Of(buyReflect);
             }
 
-            Debug.Log("[EnemyAI] Buy defense: pass");
+            Debug.Log("[EnemyAI] Economic defense: pass");
             return EnemyCpuDefensePick.None;
         }
 

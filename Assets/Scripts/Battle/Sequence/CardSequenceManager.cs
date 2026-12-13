@@ -422,11 +422,14 @@ public class CardSequenceManager : MonoBehaviour
             var combatDefenseCards = FreeMagicCastRules.ExcludeCatalystsFromCombatStats(selectedCards);
             CardData primaryDefenseCard = combatDefenseCards.Count > 0 ? combatDefenseCards[0] : null;
 
-            if (BuyRules.IsBuyAttack(attackCards)
-                && battleManager.DefenderPublic == PlayerType.Player
+            if (battleManager.DefenderPublic == PlayerType.Player
+                && (BuyRules.IsBuyAttack(attackCards) || SellRules.IsSellAttack(attackCards))
                 && BuyRules.IsFullReflectionOnlySelection(combatDefenseCards))
             {
-                await BuyFullReflectionFlow.RunPlayerDefenseReflectAsync(battleManager, cancellationToken);
+                if (SellRules.IsSellAttack(attackCards))
+                    await SellFullReflectionFlow.RunPlayerDefenseReflectAsync(battleManager, cancellationToken);
+                else
+                    await BuyFullReflectionFlow.RunPlayerDefenseReflectAsync(battleManager, cancellationToken);
                 if (!cancellationToken.IsCancellationRequested && !battleManager.IsGameEndTriggered)
                 {
                     cardStatsDisplay?.ClearSequenceCardsAndAttackDisplayLocks();

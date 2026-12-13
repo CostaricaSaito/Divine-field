@@ -961,6 +961,11 @@ public partial class BattleManager : MonoBehaviour, IBattleContext, IBattlePhase
     /// </summary>
     public bool IsBuyLockingBattleUi() => buyFeature != null && buyFeature.IsLockingBattleUi();
 
+    /// <summary>
+    /// SoldPopup が出る売却演出中。経済 UI や他ボタンからキャンセルできない。
+    /// </summary>
+    public bool IsSellLockingBattleUi() => sellFeature != null && sellFeature.IsLockingBattleUi();
+
     public bool IsEconomicActionInProgress()
     {
         return IsSellProcessActive() || IsBuyProcessActive() || IsExchangeProcessActive();
@@ -982,7 +987,7 @@ public partial class BattleManager : MonoBehaviour, IBattleContext, IBattlePhase
     /// </summary>
     public void CancelCurrentEconomicAction()
     {
-        if (IsBuyLockingBattleUi())
+        if (IsBuyLockingBattleUi() || IsSellLockingBattleUi())
         {
             BattleUIManager.I?.CancelBuyPopup();
             return;

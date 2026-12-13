@@ -42,7 +42,8 @@ public sealed class PlayerDefenseInteractivityService
 
         List<CardData> attackSource = _host.GetIncomingAttackSnapshotForDefenseUi();
         if (attackSource != null && attackSource.Count == 1 && attackSource[0] != null
-            && attackSource[0].cardName == EconomicActionNames.Buy)
+            && (attackSource[0].cardName == EconomicActionNames.Buy
+                || attackSource[0].cardName == EconomicActionNames.Sell))
         {
             var fullReflection = new List<CardData>();
             if (_host.PlayerHand != null)

@@ -128,7 +128,7 @@ public class RemotePlayerAgent : EnemyAI
         {
             var bm = BattleManager.I;
             var sold = EconomicActionNames.FindFirstByName(cpuHand, remoteAttack.EconomicCardName);
-            if (sold == null || bm?.SellFeatureInternal == null || !bm.SellFeatureInternal.SetupMirroredSell(sold))
+            if (sold == null || bm?.SellFeatureInternal == null || !await bm.SellFeatureInternal.SetupMirroredSell(sold))
             {
                 Debug.LogError("[RemotePlayerAgent] Could not mirror remote economic sell");
                 return null;

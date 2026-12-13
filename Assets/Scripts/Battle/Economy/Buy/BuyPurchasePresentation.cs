@@ -27,6 +27,8 @@ public static class BuyPurchasePresentation
     private const float BeforeSlotHandoffWaitSeconds = 1.5f;
     private const float SlotHandoffSeconds = 1f;
     private const float ProgressSeconds = 2f;
+    private const float BeforeSliderWaitSeconds = 0.5f;
+    private const float PopupDismissFadeSeconds = 0.5f;
     private const float PopStartScale = 1.65f;
 
     private const float DefaultBuyerPopupSlideSeconds = 0.5f;
@@ -164,11 +166,19 @@ public static class BuyPurchasePresentation
                 after.gameObject.SetActive(true);
             await PlayPopInTextAsync(TextOf(after), TextPopSeconds, cancellationToken);
 
+            await DelaySecondsAsync(BeforeSliderWaitSeconds, cancellationToken);
+
             var sliderRoot = buyerPopup != null ? FindDeep(buyerPopup.transform, "Slider") : null;
             var slider = sliderRoot != null ? sliderRoot.GetComponent<Slider>() : null;
             if (sliderRoot != null)
                 sliderRoot.gameObject.SetActive(true);
             await AnimateSliderAsync(slider, ProgressSeconds, cancellationToken);
+
+            await FadeOutPopupRootsAsync(
+                PopupDismissFadeSeconds,
+                cancellationToken,
+                buyerPopup,
+                sellerPopup);
         }
         finally
         {
@@ -537,6 +547,9 @@ public static class BuyPurchasePresentation
 
         try
         {
+            buyerSlot.enabled = false;
+            buyerSlot.sprite = null;
+            buyerSlot.color = new Color(1f, 1f, 1f, 0f);
             EnsureRectMask2D(buyerSlot);
             float buyerH = GetSlotHeight(buyerSlot.rectTransform);
             buyerStrip = CreateSlotStripImage(buyerSlot.rectTransform, purchasedSprite, buyerH);
@@ -824,6 +837,45 @@ public static class BuyPurchasePresentation
         var t = FindDeep(root, childName);
         if (t != null)
             t.gameObject.SetActive(active);
+    }
+
+    private static async Task FadeOutPopupRootsAsync(
+        float seconds,
+        CancellationToken ct,
+        params GameObject[] popups)
+    {
+        if (popups == null || popups.Length == 0) return;
+
+        var groups = new List<CanvasGroup>();
+        var startAlphas = new List<float>();
+        for (int i = 0; i < popups.Length; i++)
+        {
+            var popup = popups[i];
+            if (popup == null) continue;
+            var group = popup.GetComponent<CanvasGroup>();
+            if (group == null)
+                group = popup.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            groups.Add(group);
+            startAlphas.Add(group.alpha);
+        }
+
+        if (groups.Count == 0) return;
+
+        float dur = Mathf.Max(0.01f, seconds);
+        float elapsed = 0f;
+        while (elapsed < dur)
+        {
+            ct.ThrowIfCancellationRequested();
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / dur);
+            for (int i = 0; i < groups.Count; i++)
+                groups[i].alpha = Mathf.Lerp(startAlphas[i], 0f, t);
+            await Task.Yield();
+        }
+
+        for (int i = 0; i < groups.Count; i++)
+            groups[i].alpha = 0f;
     }
 
     private static async Task FadeInPopupAsync(GameObject popup, float seconds, CancellationToken ct)

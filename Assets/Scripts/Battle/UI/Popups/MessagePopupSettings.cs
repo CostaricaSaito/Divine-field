@@ -152,6 +152,8 @@ public sealed class MessagePopupSettings : ScriptableObject
                 new Color(0.05f, 0.28f, 0.1f, 0.94f), Color.white, Color.black),
             Entry(MessagePopupKind.BuyReflected, "\u8cb7\u308f\u308c\u308b\u306e\u306f<br>\u304a\u524d\u3060",
                 new Color(0.12f, 0.1f, 0.16f, 0.94f), new Color(0.95f, 0.88f, 0.45f), Color.black),
+            Entry(MessagePopupKind.SellReflected, "\u58f2\u3089\u308c\u308b\u306e\u306f<br>\u304a\u524d\u3060",
+                new Color(0.12f, 0.1f, 0.16f, 0.94f), new Color(0.95f, 0.88f, 0.45f), Color.black),
             DisasterEntry(MessagePopupKind.DisasterEruption, "\u4e16\u754c\u304c\u7126\u571f\u306b\u5305\u307e\u308c\u308b",
                 new Color(0.45f, 0.08f, 0.02f, 0.94f), new Color(1f, 0.72f, 0.2f), Color.black),
             DisasterEntry(MessagePopupKind.DisasterSolarEclipse, "\u6697\u9ed2\u306e\u592a\u967d\u304c\u88c1\u304d\u3092\u4e0b\u3059",

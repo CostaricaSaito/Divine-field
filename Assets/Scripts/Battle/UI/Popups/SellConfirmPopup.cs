@@ -138,9 +138,6 @@ public class SellConfirmPopup : MonoBehaviour
         // 破棄処理中フラグを設定（OnDestroyでキャンセルを呼ばないようにする）
         isDestroying = true;
 
-        // 承諾時の音効果（後で実装）
-        SoundEffectPlayer.I?.Play("Assets/SE/金額をお確かめください.mp3");
-        
         onConfirm?.Invoke();
     }
 

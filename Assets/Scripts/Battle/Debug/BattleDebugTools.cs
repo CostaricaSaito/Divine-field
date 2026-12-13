@@ -68,11 +68,12 @@ public class BattleDebugTools : MonoBehaviour
     [SerializeField] private BattleDebugPanelLayout gameStatePanelLayout = new BattleDebugPanelLayout
     {
         placement = BattleDebugPanelPlacement.TopRight,
-        width = 480f,
-        height = 300f,
+        width = 540f,
+        height = 720f,
         positionX = 8f,
         positionY = 8f,
-        fontSize = 22,
+        fontSize = 26,
+        minimizeButtonScale = 1.35f,
     };
 
     [Header("状態異常デバッグ（Editor / Development・再生中）")]
@@ -128,11 +129,16 @@ public class BattleDebugTools : MonoBehaviour
         fontSize = 22,
     };
 
+    private Vector2 _gameStateScroll;
     private Vector2 _ailmentScroll;
     private Vector2 _disasterScroll;
     private Vector2 _cardCheatScroll;
     private Vector2 _enemyHandScroll;
     private string _cardCheatFilter = "";
+    private string _debugEnemyHpInput = "";
+    private string _debugEnemyMpInput = "";
+    private string _debugEnemyGpInput = "";
+    private bool _debugEnemyStatusInputsInitialized;
     private static CardData[] _cachedAllCardsFromResources;
     private GUIStyle _debugPanelWindowStyle;
     private GUIStyle _debugPanelHeaderStyle;
@@ -141,7 +147,13 @@ public class BattleDebugTools : MonoBehaviour
     private GUIStyle _debugPanelRowLabelStyle;
     private GUIStyle _debugPanelTextFieldStyle;
     private GUIStyle _debugPanelMinimizeButtonStyle;
+    private GUIStyle _debugPanelSectionStyle;
+    private GUIStyle _debugPanelSubHeaderStyle;
+    private GUIStyle _debugPanelWrapLineStyle;
     private int _debugPanelStyleFontCached = -1;
+
+    private const float GameStateDebugMinWidth = 520f;
+    private const float GameStateDebugMinExpandedHeight = 680f;
 
     private struct DebugPanelWindowState
     {
@@ -248,10 +260,24 @@ public class BattleDebugTools : MonoBehaviour
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         if (!EnsurePlaying()) return;
+        EnemyCpuAttackPlanner.DebugForceNextCpuSell = false;
         EnemyCpuAttackPlanner.DebugForceNextCpuBuy = true;
         Debug.Log("[BattleDebugTools] 次のCPU攻撃フェーズで購入を実行します（1回のみ・CD/GP条件は無視）。");
 #else
         Debug.LogWarning("[BattleDebugTools] CPU購入デバッグは Editor / Development ビルドでのみ利用できます。");
+#endif
+    }
+
+    [ContextMenu("デバッグ：CPUの次の行動を売却に固定")]
+    public void DebugArmNextCpuSell()
+    {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (!EnsurePlaying()) return;
+        EnemyCpuAttackPlanner.DebugForceNextCpuBuy = false;
+        EnemyCpuAttackPlanner.DebugForceNextCpuSell = true;
+        Debug.Log("[BattleDebugTools] 次のCPU攻撃フェーズで売却を実行します（1回のみ・デバッグ時のみ）。");
+#else
+        Debug.LogWarning("[BattleDebugTools] CPU売却デバッグは Editor / Development ビルドでのみ利用できます。");
 #endif
     }
 #endif
@@ -362,7 +388,7 @@ public class BattleDebugTools : MonoBehaviour
         if (_debugPanelRectsInitialized)
             return;
 
-        _gameStateWindowRect = ComputeInitialRect(gameStatePanelLayout);
+        _gameStateWindowRect = ComputeGameStatePanelInitialRect();
         _ailmentWindowRect = ComputeInitialRect(ailmentPanelLayout);
         _disasterWindowRect = ComputeInitialRect(disasterPanelLayout);
         _cardCheatPendingCenterSnap = true;
@@ -421,6 +447,12 @@ public class BattleDebugTools : MonoBehaviour
         EnsureDebugPanelGuiStyles(fs);
         float w = Mathf.Max(50f, layout.width);
         float layoutH = Mathf.Max(50f, layout.height);
+        if (windowId == WindowIdGameState)
+        {
+            w = Mathf.Max(w, GameStateDebugMinWidth);
+            layoutH = Mathf.Max(layoutH, GameStateDebugMinExpandedHeight);
+            EnsureGameStateWindowExpandedHeight(layoutH);
+        }
         float titleBarH = GetDebugPanelNativeTitleBarHeight(fs);
 
         if (!_debugPanelWindowStates.TryGetValue(windowId, out var state))
@@ -535,32 +567,129 @@ public class BattleDebugTools : MonoBehaviour
         }
     }
 
+    private float GetGameStatePanelWidth()
+        => Mathf.Max(gameStatePanelLayout.width, GameStateDebugMinWidth);
+
+    private float GetGameStatePanelHeight()
+        => Mathf.Max(gameStatePanelLayout.height, GameStateDebugMinExpandedHeight);
+
+    private Rect ComputeGameStatePanelInitialRect()
+    {
+        float w = GetGameStatePanelWidth();
+        float h = GetGameStatePanelHeight();
+        switch (gameStatePanelLayout.placement)
+        {
+            case BattleDebugPanelPlacement.Center:
+                return new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
+            case BattleDebugPanelPlacement.TopRight:
+                return new Rect(
+                    Screen.width - w - gameStatePanelLayout.positionX,
+                    gameStatePanelLayout.positionY,
+                    w,
+                    h);
+            case BattleDebugPanelPlacement.Custom:
+            default:
+                return new Rect(gameStatePanelLayout.positionX, gameStatePanelLayout.positionY, w, h);
+        }
+    }
+
+    private void EnsureGameStateWindowExpandedHeight(float layoutHeight)
+    {
+        if (!_debugPanelWindowStates.TryGetValue(WindowIdGameState, out var state))
+        {
+            state = new DebugPanelWindowState { ExpandedHeight = layoutHeight };
+        }
+        else if (state.ExpandedHeight < layoutHeight * 0.85f)
+        {
+            state.ExpandedHeight = layoutHeight;
+        }
+
+        _debugPanelWindowStates[WindowIdGameState] = state;
+    }
+
+    [ContextMenu("デバッグ: GameStateウィンドウレイアウトを初期値に戻す")]
+    public void ResetGameStateDebugPanelLayout()
+    {
+        gameStatePanelLayout.placement = BattleDebugPanelPlacement.TopRight;
+        gameStatePanelLayout.width = 540f;
+        gameStatePanelLayout.height = 720f;
+        gameStatePanelLayout.positionX = 8f;
+        gameStatePanelLayout.positionY = 8f;
+        gameStatePanelLayout.fontSize = 26;
+        gameStatePanelLayout.minimizeButtonScale = 1.35f;
+        _debugPanelWindowStates.Remove(WindowIdGameState);
+        _gameStateWindowRect = ComputeGameStatePanelInitialRect();
+        _debugPanelRectsInitialized = true;
+        Debug.Log("[BattleDebugTools] GameState デバッグウィンドウのレイアウトを初期値に戻しました。");
+    }
+
+    private float GameStateControlHeight(int fontSize)
+        => Mathf.Max(44f, fontSize * 1.7f);
+
+    private void BeginGameStateSection(string title)
+    {
+        GUILayout.BeginVertical(_debugPanelSectionStyle);
+        GUILayout.Label(title, _debugPanelSubHeaderStyle);
+        GUILayout.Space(4f);
+    }
+
+    private void EndGameStateSection()
+    {
+        GUILayout.EndVertical();
+        GUILayout.Space(8f);
+    }
+
+    private bool GameStateDebugButton(string label, int fontSize)
+    {
+        return GUILayout.Button(
+            label,
+            _debugPanelButtonStyle,
+            GUILayout.Height(GameStateControlHeight(fontSize)),
+            GUILayout.ExpandWidth(true));
+    }
+
     private void DrawGameStateDebugWindow(int windowId)
     {
         int fs = Mathf.Clamp(gameStatePanelLayout.fontSize, 12, 48);
         float dragTitleH = DebugPanelDragTitleHeight(fs + 6);
+        float scrollH = GetDebugPanelScrollViewHeight(
+            gameStatePanelLayout,
+            fs,
+            72f,
+            GetGameStatePanelHeight());
 
-        GUILayout.Label("GameState", _debugPanelHeaderStyle);
+        _gameStateScroll = GUILayout.BeginScrollView(_gameStateScroll, GUILayout.Height(scrollH));
+
+        BeginGameStateSection("ターン・フェーズ");
         var turnCounters = battleManager.SummonTurnCounters;
         int turnDisplay = turnCounters != null ? turnCounters.CurrentBattleTurnDisplay : 0;
-        GUILayout.Label($"TurnCount: ターン{turnDisplay}", _debugPanelLineStyle);
-        GUILayout.Label($"Turn:  {battleManager.GetBattleTurnDebugLabel()}", _debugPanelLineStyle);
-        GUILayout.Label($"Phase: {battleManager.CurrentState}", _debugPanelLineStyle);
+        GUILayout.Label($"TurnCount: ターン {turnDisplay}", _debugPanelWrapLineStyle);
+        GUILayout.Label($"Turn:  {battleManager.GetBattleTurnDebugLabel()}", _debugPanelWrapLineStyle);
+        GUILayout.Label($"Phase: {battleManager.CurrentState}", _debugPanelWrapLineStyle);
         BattleStep step = battleManager.CurrentBattleStep;
-        GUILayout.Label($"Step:  {step}", _debugPanelLineStyle);
-        GUILayout.Label($"      {BattleStepPresentation.GetDebugLabel(step)}", _debugPanelLineStyle);
+        GUILayout.Label($"Step:  {step}", _debugPanelWrapLineStyle);
+        GUILayout.Label(BattleStepPresentation.GetDebugLabel(step), _debugPanelWrapLineStyle);
+        EndGameStateSection();
 
-        GUILayout.Space(4f);
-        if (GUILayout.Button("ターンカウントを49に設定", _debugPanelButtonStyle))
+        BeginGameStateSection("クイック操作");
+        if (GameStateDebugButton("ターンカウントを 49 に設定", fs))
             DebugSetTurnCountTo49();
+        EndGameStateSection();
 
-        GUILayout.Space(4f);
-        DrawBuySellCooldownDebugControls();
+        BeginGameStateSection("経済（買う／売る）");
+        DrawBuySellCooldownDebugControls(fs);
+        EndGameStateSection();
+
+        BeginGameStateSection("相手ステータス（HP / MP / GP）");
+        DrawEnemyStatusDebugControls(fs);
+        EndGameStateSection();
+
+        GUILayout.EndScrollView();
 
         GUI.DragWindow(new Rect(0f, 0f, 10000f, dragTitleH));
     }
 
-    private void DrawBuySellCooldownDebugControls()
+    private void DrawBuySellCooldownDebugControls(int fontSize)
     {
         var economy = EconomicAction.I;
         int playerBuyCd = economy != null ? economy.GetBuyCooldown() : -1;
@@ -570,16 +699,107 @@ public class BattleDebugTools : MonoBehaviour
         int enemyBuyCd = enemyEco != null ? enemyEco.GetBuyCooldown() : -1;
         int enemySellCd = enemyEco != null ? enemyEco.GetSellCooldown() : -1;
 
-        GUILayout.Label("経済（買う／売る）", _debugPanelLineStyle);
-        GUILayout.Label(
-            $"P CD 買:{playerBuyCd} 売:{playerSellCd} / E CD 買:{enemyBuyCd} 売:{enemySellCd}（解放まで:{turnLock}）",
-            _debugPanelLineStyle);
+        GUILayout.Label($"プレイヤー CD  買: {playerBuyCd}  売: {playerSellCd}", _debugPanelWrapLineStyle);
+        GUILayout.Label($"相手 CD      買: {enemyBuyCd}  売: {enemySellCd}", _debugPanelWrapLineStyle);
+        GUILayout.Label($"解放まであと {turnLock} ターン", _debugPanelWrapLineStyle);
+        GUILayout.Space(6f);
 
-        if (GUILayout.Button("購入・売却をすぐ使えるようにする", _debugPanelButtonStyle))
+        if (GameStateDebugButton("購入・売却をすぐ使えるようにする", fontSize))
             ApplyDebugMakeBuySellImmediatelyAvailable();
 
-        if (GUILayout.Button("CPUの次の行動を購入に固定（1回）", _debugPanelButtonStyle))
+        if (GameStateDebugButton("CPUの次の行動を購入に固定（1回）", fontSize))
             DebugArmNextCpuBuy();
+
+        if (GameStateDebugButton("CPUの次の行動を売却に固定（1回）", fontSize))
+            DebugArmNextCpuSell();
+    }
+
+    private void DrawEnemyStatusDebugControls(int fontSize)
+    {
+        var enemy = battleManager.GetEnemyStatus();
+        if (enemy == null)
+        {
+            GUILayout.Label("enemyStatus がありません", _debugPanelWrapLineStyle);
+            return;
+        }
+
+        if (!_debugEnemyStatusInputsInitialized)
+            SyncDebugEnemyStatusInputsFromRuntime();
+
+        GUILayout.Label(
+            $"現在値  HP {enemy.currentHP} / {enemy.maxHP}    MP {enemy.currentMP} / {enemy.maxMP}    GP {enemy.currentGP} / {enemy.maxGP}",
+            _debugPanelWrapLineStyle);
+        GUILayout.Space(6f);
+
+        float labelW = Mathf.Max(52f, fontSize * 1.6f);
+        float rowH = GameStateControlHeight(fontSize);
+
+        DrawEnemyStatusInputRow("HP", ref _debugEnemyHpInput, labelW, rowH, fontSize);
+        DrawEnemyStatusInputRow("MP", ref _debugEnemyMpInput, labelW, rowH, fontSize);
+        DrawEnemyStatusInputRow("GP", ref _debugEnemyGpInput, labelW, rowH, fontSize);
+
+        GUILayout.Space(6f);
+        if (GameStateDebugButton("入力値を適用", fontSize))
+            ApplyDebugEnemyStatusFromInput();
+        if (GameStateDebugButton("現在値を入力欄に読込", fontSize))
+            SyncDebugEnemyStatusInputsFromRuntime();
+    }
+
+    private void DrawEnemyStatusInputRow(
+        string label,
+        ref string value,
+        float labelWidth,
+        float rowHeight,
+        int fontSize)
+    {
+        GUILayout.BeginHorizontal(GUILayout.Height(rowHeight));
+        GUILayout.Label(label, _debugPanelRowLabelStyle, GUILayout.Width(labelWidth));
+        value = GUILayout.TextField(
+            value ?? "",
+            _debugPanelTextFieldStyle,
+            GUILayout.Height(rowHeight),
+            GUILayout.ExpandWidth(true));
+        GUILayout.EndHorizontal();
+        GUILayout.Space(4f);
+    }
+
+    private void SyncDebugEnemyStatusInputsFromRuntime()
+    {
+        var enemy = battleManager != null ? battleManager.GetEnemyStatus() : null;
+        if (enemy == null) return;
+        _debugEnemyHpInput = enemy.currentHP.ToString();
+        _debugEnemyMpInput = enemy.currentMP.ToString();
+        _debugEnemyGpInput = enemy.currentGP.ToString();
+        _debugEnemyStatusInputsInitialized = true;
+    }
+
+    private void ApplyDebugEnemyStatusFromInput()
+    {
+        if (!EnsurePlaying()) return;
+
+        var enemy = battleManager.GetEnemyStatus();
+        if (enemy == null)
+        {
+            Debug.LogWarning("[BattleDebugTools] enemyStatus がありません。");
+            return;
+        }
+
+        if (!int.TryParse(_debugEnemyHpInput, out int hp)
+            || !int.TryParse(_debugEnemyMpInput, out int mp)
+            || !int.TryParse(_debugEnemyGpInput, out int gp))
+        {
+            Debug.LogWarning("[BattleDebugTools] HP/MP/GP は整数で入力してください。");
+            return;
+        }
+
+        enemy.currentHP = Mathf.Clamp(hp, 0, enemy.maxHP);
+        enemy.currentMP = Mathf.Clamp(mp, 0, enemy.maxMP);
+        enemy.currentGP = Mathf.Clamp(gp, 0, enemy.maxGP);
+        RefreshStatusUi();
+        SyncDebugEnemyStatusInputsFromRuntime();
+
+        Debug.Log(
+            $"[BattleDebugTools] 相手ステータス適用 HP:{enemy.currentHP} MP:{enemy.currentMP} GP:{enemy.currentGP}");
     }
 
     private void ApplyDebugMakeBuySellImmediatelyAvailable()
@@ -837,10 +1057,15 @@ public class BattleDebugTools : MonoBehaviour
         GUI.DragWindow(new Rect(0f, 0f, 10000f, dragTitleH));
     }
 
-    private float GetDebugPanelScrollViewHeight(BattleDebugPanelLayout layout, int fontSize, float headerReserve)
+    private float GetDebugPanelScrollViewHeight(
+        BattleDebugPanelLayout layout,
+        int fontSize,
+        float headerReserve,
+        float heightOverride = -1f)
     {
         float titleBar = DebugPanelDragTitleHeight(fontSize + 6);
-        return Mathf.Max(120f, layout.height - titleBar - headerReserve);
+        float panelH = heightOverride > 0f ? heightOverride : layout.height;
+        return Mathf.Max(160f, panelH - titleBar - headerReserve);
     }
 
     private float GetCardCheatScrollViewHeight(bool online, int fontSize)
@@ -896,6 +1121,24 @@ public class BattleDebugTools : MonoBehaviour
         {
             fontSize = fontSize + 4,
             fontStyle = FontStyle.Bold,
+        };
+
+        _debugPanelWrapLineStyle = new GUIStyle(_debugPanelLineStyle)
+        {
+            wordWrap = true,
+            richText = false,
+            padding = new RectOffset(2, 2, 4, 4),
+        };
+
+        _debugPanelSubHeaderStyle = new GUIStyle(_debugPanelHeaderStyle)
+        {
+            fontSize = fontSize + 1,
+        };
+
+        _debugPanelSectionStyle = new GUIStyle(GUI.skin.box)
+        {
+            padding = new RectOffset(12, 12, 10, 12),
+            margin = new RectOffset(0, 0, 0, 0),
         };
 
         _debugPanelTextFieldStyle = new GUIStyle(GUI.skin.textField)
