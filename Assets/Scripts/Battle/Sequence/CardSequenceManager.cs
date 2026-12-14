@@ -1969,7 +1969,8 @@ public class CardSequenceManager : MonoBehaviour
     /// <summary>
     /// Ultimate Skill: card presentation, then draw+mulligan, recovery (self), hand destroy, zantestuken, millennium kingdom, or combat resolve.
     /// </summary>
-    public async Task RunUltimateSkillSequenceAsync(PlayerStatus summoner, PlayerStatus opponent)
+    public async Task RunUltimateSkillSequenceAsync(PlayerStatus summoner, PlayerStatus opponent,
+        CancellationToken ct = default)
     {
         if (battleManager == null || summoner == null || opponent == null) return;
         var summon = summoner.summonData;
@@ -2043,7 +2044,20 @@ public class CardSequenceManager : MonoBehaviour
         SoundEffectPlayer.I?.Play("Assets/SE/普通カード.mp3");
         battleManager.SetCurrentAttackCard(card);
 
-        await Task.Delay(1000, CancellationToken.None);
+        await Task.Delay(1000, ct);
+        if (side == Side.Player && summon.StableSummonId == "ifrit")
+        {
+            try
+            {
+                await IfritUltimatePresentation.PlayAsync(summon, ct);
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                Debug.LogException(ex);
+            }
+            ct.ThrowIfCancellationRequested();
+            if (battleManager == null || battleManager.IsGameEndTriggered) return;
+        }
 
         var attackCards = new List<CardData> { card };
 

@@ -122,6 +122,20 @@ public static class HandRevealPresentation
             return;
         }
 
+        BattleBgmController.Instance?.PauseBgmInstantForPresentation();
+        try
+        {
+            await PlayRevealVideoAsync(clip, ct);
+        }
+        finally
+        {
+            BattleBgmController.Instance?.ResumeBgmInstantFromPresentation();
+        }
+    }
+
+    internal static async Task PlayRevealVideoAsync(VideoClip clip, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
         Canvas canvas = BattleUIManager.I != null ? BattleUIManager.I.GetMainUICanvas() : null;
         if (canvas == null)
         {
@@ -168,43 +182,38 @@ public static class HandRevealPresentation
             videoPlayer.SetDirectAudioVolume(0, 1f);
         }
 
-        var tcs = new TaskCompletionSource<bool>();
-        videoPlayer.loopPointReached += _ => tcs.TrySetResult(true);
+        bool finished = false;
+        videoPlayer.loopPointReached += _ => finished = true;
         videoPlayer.errorReceived += (_, message) =>
         {
             Debug.LogWarning($"[HandRevealPresentation] Video error: {message}");
-            tcs.TrySetResult(true);
+            finished = true;
         };
-
-        BattleBgmController.Instance?.PauseBgmInstantForPresentation();
-
-        videoPlayer.Prepare();
-        while (!videoPlayer.isPrepared && !ct.IsCancellationRequested)
-            await Task.Yield();
-
-        if (ct.IsCancellationRequested)
-        {
-            BattleBgmController.Instance?.ResumeBgmInstantFromPresentation();
-            CleanupVideoOverlay(overlayGo, renderTexture);
-            ct.ThrowIfCancellationRequested();
-        }
-
-        videoPlayer.Play();
 
         try
         {
-            using (ct.Register(() => tcs.TrySetCanceled()))
-                await tcs.Task;
-        }
-        catch (OperationCanceledException)
-        {
-            if (videoPlayer.isPlaying)
-                videoPlayer.Stop();
-            throw;
+            videoPlayer.Prepare();
+            double deadline = Time.realtimeSinceStartupAsDouble + 5;
+            while (videoPlayer != null && !videoPlayer.isPrepared && !finished)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (Time.realtimeSinceStartupAsDouble >= deadline) return;
+                await Task.Yield();
+            }
+            if (videoPlayer == null || finished) return;
+            ct.ThrowIfCancellationRequested();
+            videoPlayer.Play();
+            deadline = Time.realtimeSinceStartupAsDouble + clip.length + 3;
+            while (videoPlayer != null && !finished && Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                ct.ThrowIfCancellationRequested();
+                await Task.Yield();
+            }
+            ct.ThrowIfCancellationRequested();
         }
         finally
         {
-            BattleBgmController.Instance?.ResumeBgmInstantFromPresentation();
+            if (videoPlayer != null) videoPlayer.Stop();
             CleanupVideoOverlay(overlayGo, renderTexture);
         }
     }

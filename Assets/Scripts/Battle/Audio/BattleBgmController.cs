@@ -662,6 +662,30 @@ public class BattleBgmController : MonoBehaviour
         _presentationBgmPaused = false;
     }
 
+    public void PlayUltimateTheme(AudioClip clip, float startSeconds)
+    {
+        if (_source == null || clip == null) return;
+
+        _playlistRotationEnabled = false;
+        CancelTrackRotationWatch();
+        _trackRotationCts?.Cancel();
+        if (_fadeCoroutine != null)
+        {
+            StopCoroutine(_fadeCoroutine);
+            _fadeCoroutine = null;
+            ApplyBackgroundFullAlpha();
+        }
+
+        _presentationBgmPaused = false;
+        _source.Stop();
+        _source.clip = clip;
+        _source.volume = ScaledTargetVolume;
+        _source.loop = true;
+        // Seek once. AudioSource loops the entire clip from sample zero thereafter.
+        _source.timeSamples = startSeconds < clip.length ? Mathf.RoundToInt(startSeconds * clip.frequency) : 0;
+        _source.Play();
+    }
+
     public void FadeOutBattleBgmAndStop(float durationSeconds)
     {
         _ = FadeOutBattleBgmAndStopAsync(durationSeconds);

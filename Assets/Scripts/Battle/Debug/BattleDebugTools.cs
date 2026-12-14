@@ -219,6 +219,46 @@ public class BattleDebugTools : MonoBehaviour
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+    private bool _cutInPreviewRunning;
+
+    [ContextMenu("デバッグ：カットイン演出")]
+    public void DebugPlayCutIn()
+    {
+        if (_cutInPreviewRunning) return;
+        if (!Application.isPlaying || BattleUIManager.I == null || BattleUIManager.I.GetMainUICanvas() == null)
+        {
+            Debug.LogWarning("[BattleDebugTools] バトルシーンの再生中に実行してください。");
+            return;
+        }
+
+        var ifrit = Resources.Load<SummonData>("Summons/Ifrit");
+        if (ifrit == null || ifrit.ultimatePortrait == null)
+        {
+            Debug.LogWarning("[BattleDebugTools] イフリートのカットイン素材が未設定です。");
+            return;
+        }
+        _ = PreviewCutInAsync(ifrit, destroyCancellationToken);
+    }
+
+    private async System.Threading.Tasks.Task PreviewCutInAsync(SummonData ifrit, CancellationToken ct)
+    {
+        _cutInPreviewRunning = true;
+        try
+        {
+            await System.Threading.Tasks.Task.Yield();
+            await IfritUltimatePresentation.PlayAsync(ifrit, ct, preview: true);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Debug.LogException(ex);
+        }
+        finally
+        {
+            _cutInPreviewRunning = false;
+        }
+    }
+
     [ContextMenu("デバッグ：プレイヤー劣勢状態")]
     public void DebugForcePlayerDisadvantageLatch()
     {
@@ -321,7 +361,7 @@ public class BattleDebugTools : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!Application.isPlaying || battleManager == null)
+        if (!Application.isPlaying || battleManager == null || _cutInPreviewRunning)
             return;
 
         HandleDebugPanelToggle(ref showCardCheatPanel, ref _showCardCheatPanelCached,
@@ -841,6 +881,8 @@ public class BattleDebugTools : MonoBehaviour
 
         GUILayout.Space(6f);
         GUILayout.Label("召喚（デバッグ）", _debugPanelLineStyle);
+        if (GUILayout.Button("デバッグ：カットイン演出", _debugPanelButtonStyle))
+            DebugPlayCutIn();
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("プレイヤー→ガルーダ", _debugPanelButtonStyle))
             DebugSetPlayerSummonGaruda();

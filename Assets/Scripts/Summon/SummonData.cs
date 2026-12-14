@@ -81,6 +81,12 @@ public class SummonData : ScriptableObject
     [FormerlySerializedAs("specialSkillSE")]
     public AudioClip ultimateSkillSE;
 
+    [Header("Ultimate skill after card reveal")]
+    public UnityEngine.Video.VideoClip ultimateIntroVideo;
+    public Sprite ultimatePortrait;
+    public AudioClip ultimateTheme;
+    public AudioClip ultimateEntranceSE;
+
     [Tooltip("Optional CardType.Ultimate card resolved when the ultimate skill uses card combat.")]
     [FormerlySerializedAs("manifestationCard")]
     public CardData ultimateSkillCard;

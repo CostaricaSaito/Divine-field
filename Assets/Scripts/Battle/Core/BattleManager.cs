@@ -803,6 +803,7 @@ public partial class BattleManager : MonoBehaviour, IBattleContext, IBattlePhase
         => _summonSkills.PresentEnemyUltimateSkillAttackToPlayerDefenseAsync(atkList, cancellationToken);
 
     MonoBehaviour ISummonSkillHost.HostBehaviour => this;
+    CancellationToken ISummonSkillHost.GetPhaseToken() => _phaseController.GetPhaseToken();
     List<CardData> ISummonSkillHost.PlayerHand => playerHand;
     List<CardData> ISummonSkillHost.CpuHand => cpuHand;
     BattleStatusUI ISummonSkillHost.StatusUI => statusUI;

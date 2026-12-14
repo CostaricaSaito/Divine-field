@@ -20,6 +20,8 @@ public interface ISummonSkillHost
 
     MonoBehaviour HostBehaviour { get; }
 
+    CancellationToken GetPhaseToken();
+
     bool IsOnlineMatch { get; }
 
     GameState CurrentState { get; }

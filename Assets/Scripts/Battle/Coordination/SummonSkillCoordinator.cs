@@ -43,7 +43,7 @@ public sealed class SummonSkillCoordinator
 
     public bool TryOpenPopup(PlayerStatus summoner, PlayerStatus opponent)
     {
-        if (_popupRoot != null || summoner == null || opponent == null)
+        if (_ultimateSkillFlowRunning || _popupRoot != null || summoner == null || opponent == null)
             return false;
         if (_host.IsEconomicActionInProgress()) return false;
 
@@ -59,11 +59,11 @@ public sealed class SummonSkillCoordinator
     internal void BeginUltimateSkillActivation(PlayerStatus summoner, PlayerStatus opponent)
     {
         if (_ultimateSkillFlowRunning) return;
-        RefreshButtonInteractables();
         _ultimateSkillFlowRunning = true;
         summoner.MarkUltimateSkillUsed();
+        RefreshButtonInteractables();
         _host.StatusUI?.UpdateStatus(_host.PlayerStatus, _host.EnemyStatus);
-        _ = RunUltimateSkillFlowAsync(summoner, opponent);
+        _ = RunUltimateSkillFlowAsync(summoner, opponent, _host.GetPhaseToken());
     }
 
     public async Task PresentEnemyUltimateSkillAttackToPlayerDefenseAsync(
@@ -186,28 +186,55 @@ public sealed class SummonSkillCoordinator
         _popupRoot = null;
     }
 
-    private async Task RunUltimateSkillFlowAsync(PlayerStatus summoner, PlayerStatus opponent)
+    private async Task RunUltimateSkillFlowAsync(PlayerStatus summoner, PlayerStatus opponent, CancellationToken ct)
     {
         try
         {
             BattleUIManager.I?.SetHandClickable(false);
             BattleUIManager.I?.SetUseButtonInteractable(false);
 
+            if (ReferenceEquals(summoner, _host.PlayerStatus))
+            {
+                try
+                {
+                    await UltimateSkillCutInPresentation.PlayAsync(summoner.summonData, ct);
+                }
+                catch (System.OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (System.Exception ex)
+                {
+                    // A presentation failure must not consume the skill without resolving it.
+                    Debug.LogException(ex);
+                }
+            }
+
+            if (ct.IsCancellationRequested) return;
             if (_host.Sequences != null)
-                await _host.Sequences.RunUltimateSkillSequenceAsync(summoner, opponent);
+                await _host.Sequences.RunUltimateSkillSequenceAsync(summoner, opponent, ct);
+        }
+        catch (System.OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The phase ended while the presentation was running.
         }
         finally
         {
             _ultimateSkillFlowRunning = false;
-            RefreshButtonInteractables();
-            if (_host.CurrentState == GameState.AttackPhase && _host.CurrentTurnOwner == PlayerType.Player)
-                _host.EnterAttackPhase();
-            else if (_host.CurrentState == GameState.DefensePhase && _host.Defender == PlayerType.Player)
-            {
-                BattleUIManager.I?.SetHandClickable(true);
-                _host.RefreshPlayerDefensePhaseInteractivity();
-                BattleUIManager.I?.RefreshMagicCardInteractivity(_host.PlayerHand);
-            }
+            if (_host.HostBehaviour != null) RestoreUltimateSkillUI();
+        }
+    }
+
+    private void RestoreUltimateSkillUI()
+    {
+        RefreshButtonInteractables();
+        if (_host.CurrentState == GameState.AttackPhase && _host.CurrentTurnOwner == PlayerType.Player)
+            _host.EnterAttackPhase();
+        else if (_host.CurrentState == GameState.DefensePhase && _host.Defender == PlayerType.Player)
+        {
+            BattleUIManager.I?.SetHandClickable(true);
+            _host.RefreshPlayerDefensePhaseInteractivity();
+            BattleUIManager.I?.RefreshMagicCardInteractivity(_host.PlayerHand);
         }
     }
 
