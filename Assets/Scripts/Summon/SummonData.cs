@@ -3,6 +3,28 @@ using UnityEngine.Serialization;
 using TMPro;
 
 [System.Serializable]
+public sealed class UltimateCutInStyle
+{
+    public enum TitleLayout { Horizontal, Vertical }
+    public TitleLayout titleLayout;
+    public string[] chant = new string[4];
+    public string upperTitle, lowerTitle, upperEnglish, lowerEnglish;
+    public Color accent = Color.red;
+    public Color shadow = new Color(0.3f, 0, 0);
+    [Tooltip("Face coordinates in the front sprite, measured from bottom left.")]
+    public Vector2 face = new Vector2(0.5f, 0.5f);
+    public float faceScale = 1.82f;
+    public Vector2 portraitPivot = new Vector2(0.5f, 0.5f);
+    public bool entersFromLeft;
+    [Range(0, 1)] public float chantBlurBoost;
+
+    public bool IsConfigured => chant != null && chant.Length == 4
+        && System.Array.TrueForAll(chant, line => !string.IsNullOrWhiteSpace(line))
+        && !string.IsNullOrEmpty(upperTitle) && !string.IsNullOrEmpty(lowerTitle)
+        && !string.IsNullOrEmpty(upperEnglish) && !string.IsNullOrEmpty(lowerEnglish);
+}
+
+[System.Serializable]
 public class SummonTextStyle
 {
     public Color fontColor = Color.white;
@@ -85,7 +107,9 @@ public class SummonData : ScriptableObject
     public UnityEngine.Video.VideoClip ultimateIntroVideo;
     public Sprite ultimatePortrait;
     public AudioClip ultimateTheme;
-    public AudioClip ultimateEntranceSE;
+    public UltimateCutInStyle ultimateCutIn;
+    public bool HasUltimateCutIn => ultimateCutIn != null && ultimateCutIn.IsConfigured
+        && ultimateSkillCutInSprite != null && ultimatePortrait != null;
 
     [Tooltip("Optional CardType.Ultimate card resolved when the ultimate skill uses card combat.")]
     [FormerlySerializedAs("manifestationCard")]

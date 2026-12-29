@@ -231,22 +231,23 @@ public class BattleDebugTools : MonoBehaviour
             return;
         }
 
-        var ifrit = Resources.Load<SummonData>("Summons/Ifrit");
-        if (ifrit == null || ifrit.ultimatePortrait == null)
+        var summon = battleManager != null ? battleManager.GetPlayerStatus()?.summonData : null;
+        if (summon == null || !summon.HasUltimateCutIn)
         {
-            Debug.LogWarning("[BattleDebugTools] イフリートのカットイン素材が未設定です。");
+            Debug.LogWarning("[BattleDebugTools] 現在の召喚獣にはカットインが設定されていません。");
             return;
         }
-        _ = PreviewCutInAsync(ifrit, destroyCancellationToken);
+        _ = PreviewCutInAsync(summon, destroyCancellationToken);
     }
 
-    private async System.Threading.Tasks.Task PreviewCutInAsync(SummonData ifrit, CancellationToken ct)
+    private async System.Threading.Tasks.Task PreviewCutInAsync(SummonData summon, CancellationToken ct)
     {
         _cutInPreviewRunning = true;
         try
         {
             await System.Threading.Tasks.Task.Yield();
-            await IfritUltimatePresentation.PlayAsync(ifrit, ct, preview: true);
+            await UltimateSkillCutInPresentation.PlayAsync(summon, ct);
+            await UltimateChantPresentation.PlayAsync(summon, ct, preview: true);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)

@@ -16,7 +16,7 @@ public static class UltimateSkillCutInPresentation
     public static async Task PlayAsync(SummonData summon, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (summon == null || summon.StableSummonId != "ifrit" || summon.ultimateSkillCutInSprite == null)
+        if (summon == null || !summon.HasUltimateCutIn)
             return;
 
         var canvas = BattleUIManager.I != null ? BattleUIManager.I.GetPopupCanvas() : null;
@@ -45,6 +45,10 @@ public static class UltimateSkillCutInPresentation
             image.material = material;
             material.SetVector("_SpriteUV", UnityEngine.Sprites.DataUtility.GetOuterUV(sprite));
             material.SetFloat("_SpriteAspect", sprite.rect.width / sprite.rect.height);
+            var style = summon.ultimateCutIn;
+            material.SetVector("_Accent", style.accent);
+            material.SetVector("_Shadow", style.shadow);
+            material.SetVector("_Focus", new Vector4(style.face.x, style.face.y, style.faceScale * 0.91f, 0));
 
             if (summon.ultimateSkillSE != null)
                 SoundEffectPlayer.I?.Play(summon.ultimateSkillSE);

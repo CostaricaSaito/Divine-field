@@ -35,6 +35,10 @@ public sealed class SoundEffectCatalogSO : ScriptableObject
     [Header("Battle notification banner")]
     [SerializeField] private Entry battleNotification;
 
+    [Header("Summon ultimate")]
+    [SerializeField] private Entry ultimateChant;
+    [SerializeField] private Entry ultimateSkillTitle;
+
     [Header("Title")]
     [SerializeField] private Entry titleEnter;
 
@@ -65,6 +69,8 @@ public sealed class SoundEffectCatalogSO : ScriptableObject
     }
 
     public void PlayPrayer() => PlayEntry(prayer, nameof(prayer));
+    public void PlayUltimateChant() => PlayEntry(ultimateChant, nameof(ultimateChant));
+    public void PlayUltimateSkillTitle() => PlayEntry(ultimateSkillTitle, nameof(ultimateSkillTitle));
     public void PlayYurusu() => PlayEntry(yurusu, nameof(yurusu));
     public void PlayParadiseEcstasy() => PlayEntry(paradiseEcstasy, nameof(paradiseEcstasy));
     public void PlayParadiseHeavenState() => PlayEntry(paradiseHeavenState, nameof(paradiseHeavenState));

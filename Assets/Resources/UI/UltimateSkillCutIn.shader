@@ -16,6 +16,7 @@ Shader "DivineField/UI/UltimateSkillCutIn"
 
             sampler2D _MainTex;
             float4 _SpriteUV, _Frame;
+            float4 _Accent, _Shadow, _Focus;
             float2 _View;
             float _SpriteAspect;
 
@@ -40,23 +41,23 @@ Shader "DivineField/UI/UltimateSkillCutIn"
                 float head = sweep * 1.12 - i.uv.x;
                 float lit = smoothstep(-0.045, 0.04, head);
                 float dim = saturate(sweep * 2.5);
-                half3 rgb = half3(0.016, 0.032, 0.085);
+                half3 rgb = _Shadow.rgb * 0.18;
                 half alpha = 0.84 * dim;
 
                 // Work in screen widths so the portrait stays upright behind the sloped aperture.
                 if (edge < 0 && opening > 0)
                 {
-                    float2 uv = (p - float2(_Frame.z, 0)) * float2(1, _SpriteAspect) / 1.66
-                                + float2(0.477, 0.618);
+                    float2 uv = (p - float2(_Frame.z, 0)) * float2(1, _SpriteAspect) / _Focus.z
+                                + _Focus.xy;
                     half4 portrait = tex2D(_MainTex, lerp(_SpriteUV.xy, _SpriteUV.zw, saturate(uv)));
                     #ifndef UNITY_COLORSPACE_GAMMA
                     portrait.rgb = LinearToGammaSpace(portrait.rgb);
                     #endif
                     float row = floor(y * 390);
                     float streak = pow(frac(hash(row) + p.x * 0.55 + t * 2.6), 6);
-                    half3 fire = lerp(half3(1, 0.38, 0.045), half3(0.16, 0.01, 0.065), abs(y) * 3);
-                    fire += half3(1, 0.62, 0.15) * streak * hash(row + 15);
-                    rgb = lerp(fire, portrait.rgb, portrait.a * step(abs(uv.x - 0.5), 0.5));
+                    half3 backdrop = lerp(_Accent.rgb, _Shadow.rgb, abs(y) * 3);
+                    backdrop += (_Accent.rgb + 0.3) * streak * hash(row + 15);
+                    rgb = lerp(backdrop, portrait.rgb, portrait.a * step(abs(uv.x - 0.5), 0.5));
                     alpha = 1;
                 }
 
@@ -69,8 +70,8 @@ Shader "DivineField/UI/UltimateSkillCutIn"
                 float core = 1 - smoothstep(0.003, 0.009, d);
                 float wire = 1 - smoothstep(0.0007, 0.0025, strand);
                 float spark = exp2(-length(float2(head, y)) * 23) * (1 - step(1, sweep));
-                rgb += lit * (half3(0.12, 0.42, 1) * halo + half3(0.32, 0.8, 1) * exp2(-d * 100)
-                            + core + half3(0.53, 0.86, 1) * wire) + spark * 2;
+                rgb += lit * (_Accent.rgb * halo + (_Accent.rgb + 0.17) * exp2(-d * 100)
+                            + core + (_Accent.rgb + 0.34) * wire) + spark * 2;
                 alpha = max(alpha, saturate(lit * (halo + core + wire) + spark));
                 #ifndef UNITY_COLORSPACE_GAMMA
                 rgb = GammaToLinearSpace(saturate(rgb));

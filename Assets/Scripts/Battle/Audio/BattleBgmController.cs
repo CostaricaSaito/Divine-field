@@ -43,6 +43,7 @@ public class BattleBgmController : MonoBehaviour
     /// <summary>Battle background <see cref="Image"/> used for disadvantage / arch-magic overrides.</summary>
     public Image BattleBackgroundImage => battleBackgroundImage;
     private AudioClip _baselineNormalClip;
+    private float _battlePitch = 1f;
     private float _targetVolume = 0.27f;
     private bool? _lastDisadvantageWant;
     private Coroutine _fadeCoroutine;
@@ -75,6 +76,7 @@ public class BattleBgmController : MonoBehaviour
         if (_source != null)
         {
             _targetVolume = _source.volume;
+            _battlePitch = _source.pitch;
             _source.playOnAwake = false;
             _source.spatialBlend = 0f;
             _source.loop = false;
@@ -482,6 +484,7 @@ public class BattleBgmController : MonoBehaviour
                 bg.sprite = _baselineBackgroundSprite;
         }
 
+        _source.pitch = _battlePitch;
         _source.loop = toDisadvantage;
         _source.volume = 0f;
         _source.Play();
@@ -662,7 +665,7 @@ public class BattleBgmController : MonoBehaviour
         _presentationBgmPaused = false;
     }
 
-    public void PlayUltimateTheme(AudioClip clip, float startSeconds)
+    public void PlayUltimateTheme(AudioClip clip, float startSeconds, float pitch = 1f)
     {
         if (_source == null || clip == null) return;
 
@@ -679,6 +682,7 @@ public class BattleBgmController : MonoBehaviour
         _presentationBgmPaused = false;
         _source.Stop();
         _source.clip = clip;
+        _source.pitch = pitch;
         _source.volume = ScaledTargetVolume;
         _source.loop = true;
         // Seek once. AudioSource loops the entire clip from sample zero thereafter.

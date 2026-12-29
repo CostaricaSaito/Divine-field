@@ -76,8 +76,26 @@ public class CardSequenceManager : MonoBehaviour
     /// Ultimate Skill: CardDisplayPanel via <see cref="BattleUIManager.ShowCardSheetVisualOnly"/>
     /// (hand-not-in-deck; <see cref="BattleUIManager.ShowCardDetail"/> fails while summon flow is active).
     /// </summary>
-    public Task PlayUltimateSkillCardPresentationAsync(CardData card, Side side, CancellationToken ct)
-        => PlayAttackConfirmPresentationAsync(card, side, ct);
+    public async Task PlayUltimateSkillCardPresentationAsync(CardData card, Side side, CancellationToken ct)
+    {
+        await PlayAttackConfirmPresentationAsync(card, side, ct);
+        if (side == Side.Player)
+            await PlayUltimateAfterSheetAsync(battleManager.GetPlayerStatus()?.summonData, ct);
+    }
+
+    private static async Task PlayUltimateAfterSheetAsync(SummonData summon, CancellationToken ct)
+    {
+        if (summon == null || !summon.HasUltimateCutIn) return;
+        try
+        {
+            await UltimateChantPresentation.PlayAsync(summon, ct);
+        }
+        catch (Exception ex) when (!(ex is OperationCanceledException))
+        {
+            Debug.LogException(ex);
+        }
+        ct.ThrowIfCancellationRequested();
+    }
 
     /// <summary>
     /// 反射・打ち払い連鎖の再防御：使用決定後、攻撃シートは残したまま防御を順次掲出（戦闘解決は行わない）。
@@ -1990,20 +2008,20 @@ public class CardSequenceManager : MonoBehaviour
 
         if (CardRules.IsUltimateDrawMulliganSkillCard(card))
         {
-            await RunUltimateDrawMulliganSkillSequenceAsync(card, summoner, side, CancellationToken.None);
+            await RunUltimateDrawMulliganSkillSequenceAsync(card, summoner, side, ct);
             return;
         }
 
         if (CardRules.IsUltimateRecoverySkillCard(card))
         {
-            await RunUltimateRecoverySkillSequenceAsync(card, summoner, side, CancellationToken.None);
+            await RunUltimateRecoverySkillSequenceAsync(card, summoner, side, ct);
             return;
         }
 
         if (CardRules.IsUltimateHandDestroySkillCard(card))
         {
             await RunUltimateHandDestroySkillSequenceAsync(
-                card, summoner, opponent, side, CancellationToken.None);
+                card, summoner, opponent, side, ct);
             return;
         }
 
@@ -2045,19 +2063,9 @@ public class CardSequenceManager : MonoBehaviour
         battleManager.SetCurrentAttackCard(card);
 
         await Task.Delay(1000, ct);
-        if (side == Side.Player && summon.StableSummonId == "ifrit")
-        {
-            try
-            {
-                await IfritUltimatePresentation.PlayAsync(summon, ct);
-            }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
-            {
-                Debug.LogException(ex);
-            }
-            ct.ThrowIfCancellationRequested();
-            if (battleManager == null || battleManager.IsGameEndTriggered) return;
-        }
+        if (side == Side.Player)
+            await PlayUltimateAfterSheetAsync(summon, ct);
+        if (battleManager == null || battleManager.IsGameEndTriggered) return;
 
         var attackCards = new List<CardData> { card };
 
@@ -2178,17 +2186,20 @@ public class CardSequenceManager : MonoBehaviour
     {
         await PlayUltimateSkillCardPresentationAsync(card, side, cancellationToken);
 
+        if (battleManager == null || battleManager.IsGameEndTriggered) return;
+
+        // Once recovery starts, finish the effect and cleanup even if the phase changes.
         battleManager.SetCurrentAttackCard(card);
 
-        await Task.Delay(DamagePopup.PreImmediateEffectDelayMs, cancellationToken);
+        await Task.Delay(DamagePopup.PreImmediateEffectDelayMs, CancellationToken.None);
 
-        await battleProcessor.ResolveImmediateEffectAsync(card, summoner, summoner, cancellationToken);
+        await battleProcessor.ResolveImmediateEffectAsync(card, summoner, summoner, CancellationToken.None);
 
         battleManager.SetCurrentAttackCard(null);
         battleManager.ClearPlayerSelfAttackTargetMode();
 
         if (battleManager.IsGameEndTriggered) return;
-        await RunAfterCombatSharedCleanupAsync(cancellationToken);
+        await RunAfterCombatSharedCleanupAsync(CancellationToken.None);
     }
 
     /// <summary>
@@ -2199,10 +2210,12 @@ public class CardSequenceManager : MonoBehaviour
         PlayerStatus summoner,
         PlayerStatus opponent,
         Side side,
-        CancellationToken cancellationToken)
+        CancellationToken presentationToken)
     {
-        await PlayUltimateSkillCardPresentationAsync(card, side, cancellationToken);
+        await PlayUltimateSkillCardPresentationAsync(card, side, presentationToken);
+        if (battleManager == null || battleManager.IsGameEndTriggered) return;
 
+        var cancellationToken = CancellationToken.None;
         battleManager.SetCurrentAttackCard(card);
 
         bool victimIsPlayer = ReferenceEquals(opponent, battleManager.GetPlayerStatus());
@@ -2340,10 +2353,13 @@ public class CardSequenceManager : MonoBehaviour
         CardData card,
         PlayerStatus summoner,
         Side side,
-        CancellationToken cancellationToken)
+        CancellationToken presentationToken)
     {
-        await PlayUltimateSkillCardPresentationAsync(card, side, cancellationToken);
+        await PlayUltimateSkillCardPresentationAsync(card, side, presentationToken);
+        if (battleManager == null || battleManager.IsGameEndTriggered) return;
 
+        // Keep the draw and mulligan together once resolution starts.
+        var cancellationToken = CancellationToken.None;
         battleManager.SetCurrentAttackCard(card);
 
         bool isPlayer = side == Side.Player;
